@@ -218,6 +218,26 @@ bash scripts/package_dmg.sh        # -> dist/EchoWise-<版本>.dmg
 git push origin main --tags
 ```
 
+### 签名与公证（维护者）
+
+公证过的安装包，新用户双击就能打开，不会出现「无法验证开发者」。一次性准备：
+
+1. 加入 [Apple Developer Program](https://developer.apple.com/programs/)（每年 99 美元）。
+2. 在 Xcode → Settings → Accounts → Manage Certificates 里创建 **Developer ID Application** 证书（「Apple Development」证书不能用于分发）。
+3. 在 [appleid.apple.com](https://appleid.apple.com) 生成一个 App 专用密码，然后保存公证凭据：
+
+   ```bash
+   xcrun notarytool store-credentials echowise-notary \
+     --apple-id <Apple ID> --team-id <TEAMID> --password <App 专用密码>
+   ```
+
+之后每次发布：
+
+```bash
+bash scripts/notarize.sh           # 签名 → 打包 dmg → 提交公证 → 装订票据 → Gatekeeper 自检
+gh release upload v<版本> dist/EchoWise-<版本>.dmg --clobber
+```
+
 > 如果项目放在 OneDrive / iCloud 等同步文件夹里，编译时可能出现「文件在编译中被修改」的错误。请加上 `--scratch-path /tmp/echowise-build`，或把项目放到不同步的目录。
 
 ## 代码结构

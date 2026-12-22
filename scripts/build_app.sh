@@ -31,7 +31,9 @@ cp "$BIN" "$APP/Contents/MacOS/EchoWise"
 # Bundled transcription engine (universal, static; only system frameworks) -- no Homebrew needed.
 cp Vendor/whisper-cli "$APP/Contents/MacOS/whisper-cli"
 grep -o 'TAG="${WHISPER_TAG:-[^}]*' scripts/build_whisper.sh | sed 's/.*:-//' > "$APP/Contents/Resources/whisper-cli.version"
-codesign --force --options runtime --sign "${SIGN_ID:--}" "$APP/Contents/MacOS/whisper-cli"
+# A real identity also needs a secure timestamp: Apple's notary service rejects signatures without one.
+TS=(); [ -n "${SIGN_ID:-}" ] && TS=(--timestamp)
+codesign --force --options runtime ${TS[@]+"${TS[@]}"} --sign "${SIGN_ID:--}" "$APP/Contents/MacOS/whisper-cli"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp CHANGELOG.md "$APP/Contents/Resources/CHANGELOG.md"   # shown in 设置 → 版本历史
 
@@ -65,7 +67,7 @@ ENT="scripts/EchoWise-direct.entitlements"
 if [ -z "${SIGN_ID:-}" ]; then
   codesign --force --options runtime --entitlements "$ENT" --sign - -r='designated => identifier "app.echowise.EchoWise"' "$APP"
 else
-  codesign --force --options runtime --entitlements "$ENT" --sign "$SIGN_ID" "$APP"
+  codesign --force --options runtime --timestamp --entitlements "$ENT" --sign "$SIGN_ID" "$APP"
 fi
 codesign --verify --deep --strict "$APP"
 echo "built: $(pwd)/$APP  version=$VERSION  arch=$(lipo -archs "$APP/Contents/MacOS/EchoWise")"
