@@ -47,16 +47,7 @@ DMG="dist/EchoWise-$VERSION.dmg"
 STAGE="$(mktemp -d)"
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-cat > "$STAGE/安装说明.txt" <<EOF
-EchoWise v$VERSION —— 越用越懂你的离线会议助手
-
-安装：把 EchoWise 拖到「Applications（应用程序）」文件夹，然后双击打开。
-首次设置向导会引导你完成麦克风权限、选择大模型和测试连接；
-转录模型（约 1.6 GB）会在后台自动下载。
-
-系统要求：macOS 14 或更高版本，Apple 芯片或 Intel 均可。
-使用指南：https://github.com/northmanor/EchoWise
-EOF
+bash scripts/dmg_notes.sh "$STAGE" "$VERSION" notarized
 rm -f "$DMG"
 hdiutil create -volname "EchoWise $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
 rm -rf "$STAGE"

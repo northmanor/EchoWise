@@ -63,3 +63,37 @@ final class JoinSpeedTests: XCTestCase {
         XCTAssertEqual(back.joinCheckSeconds, 3); XCTAssertEqual(back.joinConfirmChecks, 2)
     }
 }
+
+final class RemoteReleaseTests: XCTestCase {
+    func testParsesGitHubRelease() throws {
+        let json = #"""
+        {"tag_name":"v0.2.0","html_url":"https://github.com/northmanor/EchoWise/releases/tag/v0.2.0","draft":false,"prerelease":false,
+         "body":"- 新功能\n- 修复","assets":[
+           {"name":"notes.txt","browser_download_url":"https://example.com/notes.txt","size":10},
+           {"name":"EchoWise-0.2.0.dmg","browser_download_url":"https://example.com/EchoWise-0.2.0.dmg","size":13916168,
+            "digest":"sha256:29260548E3A9D67E187E12EF0256E1863CD942DCB23BA5052D8BCDFBB8A27509"}]}
+        """#
+        let r = try XCTUnwrap(Updater.parseRelease(Data(json.utf8)))
+        XCTAssertEqual(r.version.description, "0.2.0")
+        XCTAssertEqual(r.dmgName, "EchoWise-0.2.0.dmg")
+        XCTAssertEqual(r.sha256, "29260548e3a9d67e187e12ef0256e1863cd942dcb23ba5052d8bcdfbb8a27509")
+        XCTAssertTrue(Updater.isNewer(r, than: "0.01"))
+        XCTAssertFalse(Updater.isNewer(r, than: "0.2.0"))
+    }
+
+    func testChecksumFromNotesAndSkipsDrafts() throws {
+        let sha = String(repeating: "ab", count: 32)
+        let notes = #"{"tag_name":"v0.01","html_url":"https://x/y","body":"SHA-256：`\#(sha)`","assets":[{"name":"EchoWise-0.01.dmg","browser_download_url":"https://x/EchoWise-0.01.dmg"}]}"#
+        XCTAssertEqual(Updater.parseRelease(Data(notes.utf8))?.sha256, sha)
+        let draft = #"{"tag_name":"v9.0","html_url":"https://x/y","draft":true,"assets":[{"name":"EchoWise-9.0.dmg","browser_download_url":"https://x/a"}]}"#
+        XCTAssertNil(Updater.parseRelease(Data(draft.utf8)))
+        let noDmg = #"{"tag_name":"v9.0","html_url":"https://x/y","assets":[]}"#
+        XCTAssertNil(Updater.parseRelease(Data(noDmg.utf8)))
+    }
+
+    func testTwoPartVersion() {
+        XCTAssertTrue(Updater.Version("0.01")! < Updater.Version("0.1.1")!)
+        XCTAssertTrue(Updater.Version("0.01")! < Updater.Version("0.2.0")!)
+        XCTAssertFalse(Updater.Version("0.01")! < Updater.Version("0.1")!, "0.01 and 0.1 are the same version")
+    }
+}

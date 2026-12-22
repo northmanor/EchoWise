@@ -76,6 +76,7 @@ final class AppModel: ObservableObject {
         if let why = Updater.takeFailure() {
             updatePrompt = .info("自动更新没有完成", why + "\n\n已为你打开新版本的安装包：把 EchoWise 拖到「应用程序」，选「替换」即可。详细记录在 ~/Library/Logs/EchoWise/update.log。")
         }
+        else if onboardingDone { autoCheckForUpdateIfDue() }   // quiet daily check against GitHub Releases
         // Disk use for the toolbar: now, then once a minute (recordings grow, steps write files).
         Task { [weak self] in
             while !Task.isCancelled {
@@ -188,6 +189,8 @@ final class AppModel: ObservableObject {
     struct BatchState { var action: String; var total: Int; var index = 0; var current = ""; var skipped = 0 }
     @Published var batch: BatchState?
     @Published var updatePrompt: UpdatePrompt?
+    /// 0...1 while a new version downloads from GitHub; nil otherwise.
+    @Published var updateProgress: Double?
     var batchTask: Task<Void, Never>?
 
     var isRecordingActive: Bool { recordingID != nil }

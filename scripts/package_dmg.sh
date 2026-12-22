@@ -45,6 +45,7 @@ DMG="dist/EchoWise-$NEW.dmg"
 STAGE="$(mktemp -d)"
 cp -R dist/EchoWise.app "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
+bash scripts/dmg_notes.sh "$STAGE" "$NEW"
 rm -f "$DMG"
 hdiutil create -volname "EchoWise $NEW" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
 rm -rf "$STAGE"
