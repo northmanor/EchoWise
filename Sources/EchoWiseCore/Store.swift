@@ -429,20 +429,29 @@ public enum Keychain {
         SecItemAdd(add as CFDictionary, nil)
     }
 
+    /// The Key for `account`. The former app's item (`app.inotes.provider`) is consulted only when EchoWise has no
+    /// item of its own at all (not when reading ours failed or was denied), and only ONCE per account ever: an
+    /// unsigned app gets a login-password prompt for each such read, and retrying it on every launch / every
+    /// denied prompt is what made the 「app.inotes.provider」 dialog come back again and again.
     public static func get(_ account: String) -> String {
-        let v = read(account, service: service)
-        if !v.isEmpty { return v }
-        let old = read(account, service: legacyService)
-        if !old.isEmpty { set(old, for: account) }
-        return old
+        let (v, status) = read(account, service: service)
+        if status == errSecSuccess { return v }
+        guard status == errSecItemNotFound else { return "" }
+        let flag = "legacyKeyTried." + account
+        guard !UserDefaults.standard.bool(forKey: flag) else { return "" }
+        UserDefaults.standard.set(true, forKey: flag)
+        let (old, oldStatus) = read(account, service: legacyService)
+        if oldStatus == errSecSuccess, !old.isEmpty { set(old, for: account) }
+        return oldStatus == errSecSuccess ? old : ""
     }
 
-    static func read(_ account: String, service: String) -> String {
+    static func read(_ account: String, service: String) -> (String, OSStatus) {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: account, kSecReturnData as String: true,
                                 kSecMatchLimit as String: kSecMatchLimitOne]
         var out: AnyObject?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return "" }
-        return String(decoding: d, as: UTF8.self)
+        let status = SecItemCopyMatching(q as CFDictionary, &out)
+        guard status == errSecSuccess, let d = out as? Data else { return ("", status) }
+        return (String(decoding: d, as: UTF8.self), status)
     }
 }
