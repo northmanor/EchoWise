@@ -37,9 +37,7 @@ extension AppModel {
                 guard await ensureConsent(p) else { translating[key] = nil; translationErrors[key] = String(localized: "你取消了发送到外部服务。"); return }
                 let cur = meetings.first { $0.id == m.id } ?? m
                 let body = try await NotesPipeline(provider: p).translate(original, to: lang)
-                let line = provenanceLine(for: cur, modelOverride: p.model)
-                    .replacingOccurrences(of: " 整理于 ", with: " 翻译于 ")
-                    .replacingOccurrences(of: "</span>", with: " · 依据\(originalLanguage(cur).label)原文</span>")
+                let line = Provenance.translated(provenanceLine(for: cur, modelOverride: p.model), from: originalLanguage(cur))
                 let md = Provenance.stamp(body, with: line)
                 let internalURL = translationURL(cur, k, lang), publishedURL = publishedTranslationURL(cur, k, lang)
                 try await offMain {

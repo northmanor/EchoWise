@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import EchoWiseCore
 
 /// Interface language: 跟随系统 / 简体中文 / English. Stored as the app's own AppleLanguages override,
 /// which macOS applies at launch, so a change asks to restart EchoWise.
@@ -55,5 +56,18 @@ struct LanguagePicker: View {
         } message: {
             Text("Restart EchoWise to switch the interface language.")
         }
+    }
+}
+
+/// 会议主要语言 picker (onboarding welcome page, 设置 → 转录).
+struct MeetingLanguagePicker: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        Picker(selection: $model.meetingLanguage) {
+            ForEach(MeetingLanguage.allCases) { Text($0.label).tag($0) }
+        } label: {
+            Label("会议主要语言", systemImage: "waveform.badge.mic")
+        }
+        .help("会议里主要说的语言：用来转录，也决定发给大模型的提示和生成纪要的语言。选「自动识别」时按每场会议的内容判断。")
     }
 }

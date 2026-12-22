@@ -49,12 +49,17 @@ final class AppModel: ObservableObject {
 
     let store = MeetingStore()
     let transcriber = WhisperCLITranscriber()
+    /// 会议主要语言 (设置 → 转录, onboarding): whisper's `-l` and the language of the prompts sent to the model.
+    @Published var meetingLanguage = MeetingLanguage.current {
+        didSet { MeetingLanguage.current = meetingLanguage; transcriber.language = meetingLanguage.whisperCode }
+    }
     private var consented: Set<String> { Set(UserDefaults.standard.stringArray(forKey: "consentedHosts") ?? []) }
 
     struct ConsentRequest: Identifiable { let id = UUID(); let host: String; let name: String; let continuation: CheckedContinuation<Bool, Never> }
 
     init() {
         Self.migrateLegacyDefaults()
+        transcriber.language = meetingLanguage.whisperCode
         if let d = UserDefaults.standard.data(forKey: "provider"), let p = try? JSONDecoder().decode(ProviderSettings.self, from: d) { provider = p }
         UserDefaults.standard.removeObject(forKey: "accountTypes")   // 账号类型 was dropped in 0.01
         migrateLegacyProviders()
@@ -539,7 +544,7 @@ final class AppModel: ObservableObject {
         let base = (currentPreset?.name ?? "模型").replacingOccurrences(of: "（本机）", with: "")
         let service = base
         let model = modelOverride ?? provider.model
-        let engine = "本机离线引擎 whisper.cpp" + (transcriber.bundledVersion.map { " \($0)" } ?? "")
+        let engine = "本机离线引擎 whisper.cpp" + (transcriber.bundledVersion.map { " \($0)" } ?? "")   // localized by Provenance.line
         return Provenance.line(service: service, model: model, at: date,
                                transcription: (m.model.isEmpty ? engine : "\(engine) / \(m.model)") + "（未联网，录音不出本机）",
                                number: m.number)
@@ -821,9 +826,15 @@ final class AppModel: ObservableObject {
         let terms = glossary.promptTerms()
         // Invitees' first names help whisper spell people's names (Teams invite list, automatic recordings).
         let names = (m.attendees ?? []).isEmpty ? [] : PeopleHints.whisperNames(m.attendees ?? [], me: selfName)
+        // whisper continues in the prompt's language, so the prompt is in the meeting's language (none when auto-detecting
+        // and there is nothing to bias toward).
+        let english = meetingLanguage == .en
         let prompt: String? = terms.isEmpty && names.isEmpty ? nil
+            : english
+            ? (terms.isEmpty ? "This is a meeting recording." : "This is a meeting recording. Terms: " + terms.joined(separator: ", ") + ".")
+                + (names.isEmpty ? "" : " Attendees: " + names.joined(separator: ", ") + ".")
             : (terms.isEmpty ? "以下是会议录音。" : "以下是会议录音，涉及术语：" + terms.joined(separator: "、") + "。")
-            + (names.isEmpty ? "" : "参会人：" + names.joined(separator: ", ") + "。")
+                + (names.isEmpty ? "" : "参会人：" + names.joined(separator: ", ") + "。")
         let previous = transcribeTail
         let task = Task {
             await previous?.value
@@ -898,7 +909,8 @@ final class AppModel: ObservableObject {
                 let cur = meetings.first { $0.id == id } ?? m
                 let items = try await NotesPipeline(provider: p).detectSuspects(
                     working: working, glossary: glossary, segments: segs, lowConfidenceHints: hints, context: cur.context,
-                    people: peopleHint(for: cur))
+                    people: peopleHint(for: cur, language: meetingLanguage.noteLanguage(for: working)),
+                    language: meetingLanguage.noteLanguage(for: working))
                 guard isLive(id, token) else { return }
                 try store.saveJSON(items, to: m.suspectsURL)
                 try? FileManager.default.removeItem(at: m.reviewURL)   // a new detection replaces an older review
@@ -1009,7 +1021,7 @@ final class AppModel: ObservableObject {
                 let p = try makeProvider(for: id)
                 guard await ensureConsent(p) else { busy[id] = nil; finish(id, token); return }
                 let pipe = NotesPipeline(provider: p)
-                let lang = NoteLanguage.dominant(in: corrected)
+                let lang = meetingLanguage.noteLanguage(for: corrected)
                 edit(id) { $0.noteLanguage = lang }
                 progress[id] = 0
                 for (i, k) in kinds.enumerated() {
@@ -1020,7 +1032,7 @@ final class AppModel: ObservableObject {
                     let cur = meetings.first { $0.id == id } ?? m   // pick up a rename made meanwhile
                     removeTranslations(cur, k)   // a new original makes the old translation stale
                     let md = Provenance.stamp(try await pipe.generate(k, corrected: corrected, title: cur.title, date: cur.dateString,
-                                                                      glossary: glossary, language: lang, people: peopleHint(for: cur)),
+                                                                      glossary: glossary, language: lang, people: peopleHint(for: cur, language: lang)),
                                               with: provenanceLine(for: cur))
                     guard isLive(id, token) else { return }   // 中断 while the model was writing: drop this document
                     let out = folder.appendingPathComponent(Exporter.fileName(meeting: cur, kind: k, format: format))
@@ -1169,7 +1181,7 @@ final class AppModel: ObservableObject {
         do {
             var p = try makeProvider()
             p.timeout = 45
-            _ = try await p.complete([ChatMessage(role: "user", content: "只回复两个字：收到")])
+            _ = try await p.complete([ChatMessage(role: "user", content: meetingLanguage.promptLanguage == .en ? "Reply with one word only: OK" : "只回复两个字：收到")])
             connectivityIssue = nil; connectivityDiagnosis = nil
             recheckTask?.cancel(); recheckTask = nil
             serviceRecovered()
@@ -1297,7 +1309,7 @@ final class AppModel: ObservableObject {
             // The test sends only a fixed ping (no meeting content), so it does not wait for the data-sharing
             // consent; that is asked the first time real meeting text is sent.
             let t0 = Date()
-            let r = try await p.complete([ChatMessage(role: "user", content: "只回复两个字：收到")])
+            let r = try await p.complete([ChatMessage(role: "user", content: meetingLanguage.promptLanguage == .en ? "Reply with one word only: OK" : "只回复两个字：收到")])
             serviceRecovered()
             return ConnectionTest(ok: true, message: String(localized: "连接成功（\(String(format: "%.1f", Date().timeIntervalSince(t0))) 秒），模型回复：\(String(r.prefix(20)))"), diagnosis: nil)
         } catch {

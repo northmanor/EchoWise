@@ -52,7 +52,8 @@ public enum PeopleHints {
     }
 
     /// Appended to the correction and notes prompts.
-    public static func prompt(attendees: [String], me: SelfName) -> String {
+    public static func prompt(attendees: [String], me: SelfName, language: NoteLanguage = .zh) -> String {
+        if language == .en { return promptEN(attendees: attendees, me: me) }
         var s = "【人名参考】\n"
         if !attendees.isEmpty {
             s += "- 参会人员名单（来自 Teams 会议邀请，邀请了不代表一定到会）：\(attendees.joined(separator: "、"))。\n"
@@ -66,6 +67,25 @@ public enum PeopleHints {
             if !clash.isEmpty {
                 let who = attendees.filter { clash.map { $0.lowercased() }.contains(firstName($0).lowercased()) }
                 s += "- 注意：参会名单里确实有 \(who.joined(separator: "、"))，遇到 \(clash.joined(separator: " / ")) 时请结合上下文判断是不是指 \(me.name)，拿不准的列入待核对。\n"
+            }
+        }
+        return s
+    }
+
+    static func promptEN(attendees: [String], me: SelfName) -> String {
+        var s = "[People reference]\n"
+        if !attendees.isEmpty {
+            s += "- Invitees (from the Teams meeting invite; being invited does not mean they attended): \(attendees.joined(separator: ", ")).\n"
+            s += "- Names in the transcript that sound or are spelled like an invitee's should use the list's spelling; keep names not on the list as they are, and list doubtful ones under To verify.\n"
+        }
+        let aliases = me.aliases.filter { $0.caseInsensitiveCompare(me.name) != .orderedSame }
+        if !me.name.isEmpty {
+            s += "- The person recording (\"me\") is \(me.name). Names in the transcript that sound like \(me.name)\(aliases.isEmpty ? "" : " (such as " + aliases.joined(separator: " / ") + ")") all refer to \(me.name); write them as \(me.name).\n"
+            let firsts = Set(attendees.map { firstName($0).lowercased() })
+            let clash = aliases.filter { firsts.contains($0.lowercased()) }
+            if !clash.isEmpty {
+                let who = attendees.filter { clash.map { $0.lowercased() }.contains(firstName($0).lowercased()) }
+                s += "- Note: the invitees do include \(who.joined(separator: ", ")); when you meet \(clash.joined(separator: " / ")), decide from context whether it means \(me.name), and list doubtful ones under To verify.\n"
             }
         }
         return s

@@ -53,9 +53,10 @@ public struct QAItem: Codable, Identifiable, Hashable, Sendable {
     }
     public var isPending: Bool { answer == nil && error == nil }
     public var scopeLabel: String {
-        var parts = scope.map { $0 == .full ? "完整版" : "精要" }
-        parts += (otherNotes ?? []).map { "《\($0.title)》\($0.kind == .full ? "完整版" : "精要")" }
-        return parts.isEmpty ? "未加载纪要" : parts.joined(separator: " + ")
+        let full = String(localized: "完整版"), brief = String(localized: "精要")
+        var parts = scope.map { $0 == .full ? full : brief }
+        parts += (otherNotes ?? []).map { "《\($0.title)》\($0.kind == .full ? full : brief)" }
+        return parts.isEmpty ? String(localized: "未加载纪要") : parts.joined(separator: " + ")
     }
 }
 
@@ -160,11 +161,49 @@ enum QAPrompts {
       · 用户只是提问、没有要求修改时，不要输出修改指令。
     """
 
+    static let systemEN = """
+    You answer questions about meeting notes. The user asks about one or two sets of meeting notes (and possibly attachments), and may ask you to change the notes.
+    Rules:
+    - Answer from the meeting notes first; when you use an attachment, say "per attachment <file name>".
+    - When the notes do not contain the information, say "Not mentioned in the notes" and do not invent it; you may give general advice, marked "(suggestion, not from the meeting)".
+    - Answer in English, in Markdown, conclusion first and then the evidence, short and clear; use lists or tables when helpful.
+    - When the user asks to change, correct, add to or delete something in the notes (e.g. "change Sam to Ming", "the second decision is wrong, it should be ...", "remove the sentence about the budget"),
+      first say in one or two sentences what you changed, then end the answer with edit instructions (EchoWise applies them to the note files directly), exactly in this format and not inside a code block:
+      \(QAEdits.open)
+      [{"note": "full" or "brief", "find": "a passage that appears verbatim in the notes (with its Markdown symbols; as short as possible but enough to locate it)", "replace": "the replacement text"}]
+      \(QAEdits.close)
+      · One item per change; when the same mistake is in both notes, change both; when it appears several times in one note, "find" can be just the wrong spelling (every occurrence is replaced).
+      · To delete, "replace" is an empty string; to add, pick an anchor sentence as "find" and write "anchor sentence + added text" as "replace".
+      · Change only what the user asked for, rewrite nothing else, and keep the existing format (cards, badges, tables).
+      · When the user only asks a question and does not ask for a change, output no edit instructions.
+    """
+
+    static func system(_ lang: NoteLanguage) -> String { lang == .en ? systemEN : system }
+
     static let noteOpen = "<<<ECHOWISE_NOTE", noteClose = "ECHOWISE_NOTE>>>"
 
     /// The 修改并新增 task, appended after the question.
-    static func newVersion(_ kind: NoteKind, current: String) -> String {
-        """
+    static func newVersion(_ kind: NoteKind, current: String, language: NoteLanguage = .zh) -> String {
+        if language == .en {
+            let name = kind == .full ? "Full Meeting Notes" : kind == .brief ? "Brief Meeting Notes" : "Corrected Transcript"
+            return """
+
+
+            [This task: write a new version of the "\(name)"]
+            The user chose "Edit and create new meeting notes": following the question / request above and the other loaded content, start from the current version of the "\(name)" below and
+            write a complete new version. Keep the existing structure and visual markup (cards, badges, tables); only change, add or delete what was asked; invent nothing the meeting did not say.
+            \(Prompts.visualGuideEN)
+            Output format (not inside a code block, no edit instructions):
+            1. First 1-3 sentences on what this version changed;
+            2. Then a line with only \(noteOpen), then the complete Markdown of the new version, then a line with only \(noteClose).
+
+            Current version of the "\(name)":
+            <<<
+            \(Provenance.strip(current))
+            >>>
+            """
+        }
+        return """
 
 
         【本次任务：生成「\(kind.rawValue)」的新版本】
@@ -192,7 +231,18 @@ enum QAPrompts {
     }
 
     static func user(question: String, notes: [(NoteKind, String)], attachments: [(String, String)],
-                     history: [QAItem], title: String, date: String) -> String {
+                     history: [QAItem], title: String, date: String, language: NoteLanguage = .zh) -> String {
+        if language == .en {
+            var s = "Meeting: \(title) (\(date))\n\n"
+            for (k, t) in notes { s += "[\(k == .full ? "Full notes" : k == .brief ? "Brief notes" : "Corrected transcript")]\n<<<\n\(t)\n>>>\n\n" }
+            if !history.isEmpty {
+                s += "[Earlier questions and answers (context for follow-ups)]\n"
+                for h in history { s += "Q: \(h.question)\nA: \(String((h.answer ?? "").prefix(1500)))\n\n" }
+            }
+            for (name, t) in attachments { s += "[Attachment <\(name)>]\n<<<\n\(t)\n>>>\n\n" }
+            s += "[Question]\n\(question)"
+            return s
+        }
         var s = "会议：\(title)（\(date)）\n\n"
         for (k, t) in notes { s += "【\(k.rawValue)】\n<<<\n\(t)\n>>>\n\n" }
         if !history.isEmpty {
@@ -226,22 +276,25 @@ public struct QAService: Sendable {
     }
 
     public func answer(_ item: QAItem, notes: [(NoteKind, String)], attachmentTexts: [(String, String)],
-                       history: [QAItem], title: String, date: String, addendum: String = "") async throws -> String {
+                       history: [QAItem], title: String, date: String, addendum: String = "",
+                       language: NoteLanguage = .zh) async throws -> String {
         let prior = Self.context(for: item, in: history)
-        let msgs = [ChatMessage(role: "system", content: QAPrompts.system),
+        let msgs = [ChatMessage(role: "system", content: QAPrompts.system(language)),
                     ChatMessage(role: "user", content: QAPrompts.user(question: item.question, notes: notes,
-                                attachments: attachmentTexts, history: prior, title: title, date: date) + addendum)]
+                                attachments: attachmentTexts, history: prior, title: title, date: date, language: language) + addendum)]
         return NotesPipeline.stripFence(try await provider.complete(msgs))
     }
 
     /// 修改并新增会议纪要: rewrite `kind` (its current text is `current`) as a complete new version following the
     /// user's request. Returns (short change summary, the full new note).
     public func newVersion(_ item: QAItem, kind: NoteKind, current: String, notes: [(NoteKind, String)],
-                           attachmentTexts: [(String, String)], history: [QAItem], title: String, date: String) async throws -> (String, String) {
+                           attachmentTexts: [(String, String)], history: [QAItem], title: String, date: String,
+                           language: NoteLanguage = .zh) async throws -> (String, String) {
         let prior = Self.context(for: item, in: history)
         let user = QAPrompts.user(question: item.question, notes: notes.filter { $0.0 != kind }, attachments: attachmentTexts,
-                                  history: prior, title: title, date: date) + QAPrompts.newVersion(kind, current: current)
-        let out = try await provider.complete([ChatMessage(role: "system", content: QAPrompts.system), ChatMessage(role: "user", content: user)])
+                                  history: prior, title: title, date: date, language: language)
+            + QAPrompts.newVersion(kind, current: current, language: language)
+        let out = try await provider.complete([ChatMessage(role: "system", content: QAPrompts.system(language)), ChatMessage(role: "user", content: user)])
         return QAPrompts.parseNewVersion(out)
     }
 }
@@ -430,15 +483,18 @@ public enum QAStore {
     /// The readable record published to the project folder as 「问答记录.md」.
     public static func markdown(_ items: [QAItem], title: String) -> String {
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH:mm"
-        var s = "# 问答记录｜\(title)\n\n"
+        let sep = String(localized: "、")
+        var s = String(localized: "# 问答记录｜\(title)") + "\n\n"
         for (i, q) in items.filter({ $0.answer != nil && $0.parentID == nil }).enumerated() {
             s += "## Q\(i + 1). \(q.question.replacingOccurrences(of: "\n", with: " "))\n\n"
-            s += "- 依据：\(q.scopeLabel)　时间：\(f.string(from: q.askedAt))\(q.model.isEmpty ? "" : "　模型：\(q.model)")\n"
-            if !q.attachments.isEmpty { s += "- 附件：\(q.attachments.map(\.fileName).joined(separator: "、"))\n" }
+            let when = f.string(from: q.askedAt)
+            s += "- " + String(localized: "依据：\(q.scopeLabel)　时间：\(when)")
+                + (q.model.isEmpty ? "" : String(localized: "　模型：\(q.model)")) + "\n"
+            if !q.attachments.isEmpty { s += "- " + String(localized: "附件：\(q.attachments.map(\.fileName).joined(separator: sep))") + "\n" }
             s += "\n\(q.answer ?? "")\n\n"
             for (j, f2) in items.filter({ $0.parentID == q.id && $0.answer != nil }).enumerated() {
-                s += "### 追问 \(j + 1)：\(f2.question.replacingOccurrences(of: "\n", with: " "))\n\n"
-                if !f2.attachments.isEmpty { s += "- 附件：\(f2.attachments.map(\.fileName).joined(separator: "、"))\n\n" }
+                s += "### " + String(localized: "追问 \(j + 1)：\(f2.question.replacingOccurrences(of: "\n", with: " "))") + "\n\n"
+                if !f2.attachments.isEmpty { s += "- " + String(localized: "附件：\(f2.attachments.map(\.fileName).joined(separator: sep))") + "\n\n" }
                 s += "\(f2.answer ?? "")\n\n"
             }
             s += "---\n\n"

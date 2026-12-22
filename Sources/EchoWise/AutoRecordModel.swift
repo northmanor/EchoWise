@@ -208,7 +208,7 @@ extension AppModel {
 
     private func startAuto(_ c: CalendarMeeting, now: Date) async {
         markHandled([c.id])
-        await startRecording(title: c.title.isEmpty ? "Teams 会议" : c.title, project: nil, autoRun: false, auto: true)
+        await startRecording(title: c.title.isEmpty ? String(localized: "Teams 会议") : c.title, project: nil, autoRun: false, auto: true)
         guard let id = recordingID else { return }
         if !c.attendees.isEmpty { edit(id) { $0.attendees = c.attendees } }
         autoSession = AutoSession(meetingID: id, event: c, startedAt: now)

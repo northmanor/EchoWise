@@ -97,7 +97,7 @@ public enum NoteHTML {
         var lines = md.components(separatedBy: "\n")
         // Provenance line: small and grey.
         if let first = lines.first, let p = Provenance.text(of: first) {
-            h += "<p style=\"margin:0 0 10px 0;color:\(t.muted);font-size:12px;\">\(esc(p))</p>"
+            h += "<p style=\"margin:0 0 10px 0;color:\(t.muted);font-size:12px;\">\(esc(Provenance.display(p)))</p>"
             lines.removeFirst()
         }
         var listStack: [(tag: String, indent: Int)] = []
@@ -264,7 +264,7 @@ public enum NoteHTML {
         var out: [String] = []
         for raw in md.components(separatedBy: "\n") {
             var l = raw
-            if let p = Provenance.text(of: l) { out.append("〔\(p)〕"); continue }
+            if let p = Provenance.text(of: l) { out.append("〔\(Provenance.display(p))〕"); continue }
             l = l.replacingOccurrences(of: #"^\s*#{1,6}\s+"#, with: "", options: .regularExpression)
             l = l.replacingOccurrences(of: #"^\s*>\s?\[![^\]]+\]\s*"#, with: "", options: .regularExpression)
             l = l.replacingOccurrences(of: #"^(\s*)>\s?"#, with: "$1", options: .regularExpression)

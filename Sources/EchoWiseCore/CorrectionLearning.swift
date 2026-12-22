@@ -218,6 +218,25 @@ extension Glossary {
 }
 
 /// Where a glossary entry was learned from (shown in 纠错词库).
+/// Stored Chinese values (suspect kinds, glossary sources / packs) shown in the interface language.
+public enum StoredLabel {
+    public static func display(_ s: String) -> String {
+        switch s {
+        case "人名": return String(localized: "人名")
+        case "系统/产品": return String(localized: "系统/产品")
+        case "英文缩写": return String(localized: "英文缩写")
+        case "术语": return String(localized: "术语")
+        case "数字": return String(localized: "数字")
+        case "其他": return String(localized: "其他")
+        case "纠错确认": return String(localized: "纠错确认")
+        case "自动纠错复核": return String(localized: "自动纠错复核")
+        case "手动编辑": return String(localized: "手动编辑")
+        case "默认": return String(localized: "默认")
+        default: return s
+        }
+    }
+}
+
 public enum TermSource {
     public static let popup = "纠错确认"
     public static let review = "自动纠错复核"

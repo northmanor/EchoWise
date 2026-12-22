@@ -92,6 +92,12 @@ struct TranscriptionSettingsView: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
         Form {
+            Section {
+                MeetingLanguagePicker()
+            } header: { Text("会议语言") } footer: {
+                Text("中文会议里夹杂的英文词照常识别。选「自动识别」时，每场会议按开头约 30 秒判断语言；发给大模型的提示和生成的纪要跟随会议语言。改动对之后的转录和生成生效。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("转录引擎") {
                 let t = model.transcriber
                 LabeledContent("whisper.cpp", value: t.isInstalled
@@ -183,8 +189,8 @@ struct GlossaryView: View {
             Table(rows) {
                 TableColumn("正确写法") { Text($0.canonical) }
                 TableColumn("会被替换的写法") { Text($0.decision == .keep ? String(localized: "（保持原样，不再询问）") : $0.variants.joined(separator: "、")) }
-                TableColumn("词库") { Text($0.pack) }.width(80)
-                TableColumn("来源") { Text($0.source ?? "—").foregroundStyle(.secondary) }.width(90)
+                TableColumn("词库") { Text(StoredLabel.display($0.pack)) }.width(80)
+                TableColumn("来源") { Text($0.source.map(StoredLabel.display) ?? "—").foregroundStyle(.secondary) }.width(90)
                 TableColumn("次数") { Text("\($0.hits)") }.width(40)
                 TableColumn("") { t in
                     Button(role: .destructive) { model.glossary.terms.removeAll { $0.id == t.id }; model.saveGlossary() } label: { Image(systemName: "trash") }

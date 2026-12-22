@@ -20,15 +20,31 @@ enum Prompts {
     - 不要输出 HTML 表格、div、样式表、代码块包裹，也不要使用以上之外的 HTML 标签。
     """
 
+    static let visualGuideEN = """
+    [Visual layout] EchoWise renders the markup below as coloured cards, status badges and tables so the notes read at a glance. Use it where it helps, not everywhere:
+    - Conclusion card: `> [!Conclusion] one-sentence conclusion` (right after the title and date). Decisions, risks and open points can be wrapped in `> [!Decision]`, `> [!Risk]`, `> [!TBD]` cards; a card may contain a list.
+    - Status badges before decision / topic / action items: `{{New}}` `{{Kept}}` `{{Redesign}}` `{{Dropped}}` `{{TBD}}` `{{Risk}}` `{{Done}}` `{{In progress}}` (1-2 words inside a badge).
+    - Action items as a table: | Item | Owner | Due | Status |, with a badge in the status column; comparisons of options or dimensions are tables too.
+    - Key numbers or conclusions in **bold** or ==highlight==; risk words may use <span style="color:#cf222e">red</span>, at most 5 times in the whole note.
+    - A level-2 heading may start with one meaningful emoji (e.g. 🎯 📌 ✅ ⚠️ ❓).
+    - No HTML tables, divs, style sheets or code-fence wrapping, and no HTML tags other than the above.
+    """
+
     /// Human-verified corrections as few-shot examples, so new variants of the same mistakes are caught.
-    static func learnedBlock(_ learned: [String]) -> String {
+    static func learnedBlock(_ learned: [String], language: NoteLanguage = .zh) -> String {
         guard !learned.isEmpty else { return "" }
+        if language == .en {
+            return "- Corrections the user confirmed in earlier meetings (misrecognised → correct): \(learned.joined(separator: "; "))\n"
+                + "  These were already replaced automatically. If the transcript has a new misspelling that sounds like one of them and is clearly the same word, list it with that correct spelling as the first suggestion and confidence high.\n"
+        }
         return "- 用户以往人工确认过的纠错（识别错的写法 → 正确写法）：\(learned.joined(separator: "；"))\n"
             + "  这些原写法已在原稿里自动替换。若原稿出现与它们读音相近、明显是同一个词的新错误写法，请列出并把对应正确写法作为第一个建议，confidence 给 high。\n"
     }
 
-    static func detect(text: String, decided: Set<String>, hints: [String], context: String, learned: [String] = []) -> String {
-        """
+    static func detect(text: String, decided: Set<String>, hints: [String], context: String, learned: [String] = [],
+                       language: NoteLanguage = .zh) -> String {
+        if language == .en { return detectEN(text: text, decided: decided, hints: hints, context: context, learned: learned) }
+        return """
         你是会议录音转写稿的纠错助手。下面是 whisper 语音识别的中文原始稿，常见问题是专有名词、人名、英文缩写/产品名、数字被识别成同音字。
 
         任务：找出需要用户确认的可疑词，只输出 JSON 数组，不要输出任何其他文字。每项：
@@ -49,6 +65,86 @@ enum Prompts {
         \(text)
         >>>
         """
+    }
+
+    static func detectEN(text: String, decided: Set<String>, hints: [String], context: String, learned: [String]) -> String {
+        """
+        You help correct meeting transcripts. Below is a raw whisper speech-recognition transcript. Typical errors are proper nouns, people's names, acronyms / product names and numbers recognised as similar-sounding words.
+
+        Task: find the suspicious words the user should confirm. Output only a JSON array, nothing else. Each item:
+        {"term": the spelling in the transcript (must be a verbatim substring of it), "kind": "人名|系统/产品|英文缩写|术语|数字|其他" (keep these exact Chinese category values: person name | system/product | acronym | term | number | other),
+         "context": a short excerpt of the transcript containing the word (≤ 20 words),
+         "suggestions": [{"text": suggested spelling, "reason": one-sentence reason}] (1-3, most likely first, never equal to the term),
+         "confidence": "high|medium|low"}
+
+        Rules:
+        - List only words that are really suspicious and affect understanding; no fillers, interjections or punctuation; at most 20 items, most important first.
+        - When one thing was recognised in several spellings, list each spelling as its own item and point the suggestions at each other.
+        - Your knowledge may be out of date: do not reject unfamiliar new product names or version numbers outright; use confidence low.
+        - The user already confirmed these spellings, do not list them: \(decided.isEmpty ? "(none)" : decided.sorted().joined(separator: ", "))
+        - whisper low-confidence segments (for reference only): \(hints.isEmpty ? "(none)" : hints.joined(separator: "; "))
+        - Keep "context" and "reason" in the transcript's language.
+        \(learnedBlock(learned, language: .en))\(context.isEmpty ? "" : "Meeting background: \(context)\n")
+        Transcript:
+        <<<
+        \(text)
+        >>>
+        """
+    }
+
+    static func noteEN(_ kind: NoteKind, title: String, date: String, text: String, confirmed: [String]) -> String {
+        let confirmedLine = "The user confirmed these spellings; treat them as correct and do not list them under To verify: \(confirmed.isEmpty ? "(none)" : confirmed.joined(separator: ", "))"
+        switch kind {
+        case .restored:
+            return """
+            Turn the meeting transcript below into a "Corrected Transcript" (Markdown): keep the meaning and all information, do not summarise; only fix obvious misrecognised words, sentence breaks and punctuation, split it into paragraphs by topic with subheadings, and drop meaningless repeated fillers. Add nothing that is not in the transcript. Keep the speakers' own language.
+            First line: # Corrected Transcript | \(title) (\(date))
+            \(confirmedLine)
+
+            Transcript:
+            <<<
+            \(text)
+            >>>
+            """
+        case .full:
+            return """
+            From the corrected meeting transcript below, write "Full Meeting Notes" (Markdown) in English. Only include what the transcript says; invent nothing.
+            \(visualGuideEN)
+            Structure:
+            # Full Meeting Notes | \(title)
+            - Date: \(date)
+            ## Background and purpose
+            ## Discussion (one section per topic: views, reasons, data)
+            ## Decisions
+            ## Action items (owner / item / due; write "Not specified" when the transcript does not say)
+            ## Open questions
+            ## To verify (names / numbers / terms that are unclear in the transcript; "None" if there are none)
+            \(confirmedLine)
+
+            Transcript:
+            <<<
+            \(text)
+            >>>
+            """
+        case .brief:
+            return """
+            From the corrected meeting transcript below, write "Brief Meeting Notes" (Markdown) in English. Only include what the transcript says; invent nothing.
+            \(visualGuideEN)
+            Structure:
+            # Brief Meeting Notes | \(title)
+            - Date: \(date)
+            ## One-sentence conclusion
+            ## Key points (3-7)
+            ## Decisions / action items ("No clear decisions" if there are none)
+            ## To verify (names / numbers / terms that are unclear in the transcript; "None" if there are none)
+            \(confirmedLine)
+
+            Transcript:
+            <<<
+            \(text)
+            >>>
+            """
+        }
     }
 
     static func note(_ kind: NoteKind, title: String, date: String, text: String, confirmed: [String]) -> String {
@@ -114,11 +210,16 @@ public struct NotesPipeline: Sendable {
 
     /// Step: find suspicious terms in the (glossary-applied) working text.
     public func detectSuspects(working: String, glossary: Glossary, segments: [TranscriptSegment],
-                               lowConfidenceHints: [String], context: String, people: String = "") async throws -> [Suspect] {
+                               lowConfidenceHints: [String], context: String, people: String = "",
+                               language: NoteLanguage = .zh) async throws -> [Suspect] {
         let decided = glossary.decidedSurfaces
         var prompt = Prompts.detect(text: working, decided: decided, hints: lowConfidenceHints, context: context,
-                                    learned: glossary.promptExamples())
-        if !people.isEmpty { prompt += "\n\n" + people + "人名按以上参考判断：与名单写法不一致的人名要列为可疑词（kind 写「人名」），建议写法用名单里的拼写。\n" }
+                                    learned: glossary.promptExamples(), language: language)
+        if !people.isEmpty {
+            prompt += "\n\n" + people + (language == .en
+                ? "Judge names against the reference above: a name spelled differently from the list is a suspicious word (kind 「人名」), suggesting the list's spelling.\n"
+                : "人名按以上参考判断：与名单写法不一致的人名要列为可疑词（kind 写「人名」），建议写法用名单里的拼写。\n")
+        }
         let out = try await provider.complete([ChatMessage(role: "user", content: prompt)])
         let raw = try JSONExtract.suspects(from: out)
         return SuspectFilter.build(from: raw, text: working, decided: decided, segments: segments)
@@ -128,10 +229,11 @@ public struct NotesPipeline: Sendable {
     public func generate(_ kind: NoteKind, corrected: String, title: String, date: String, glossary: Glossary,
                          language: NoteLanguage = .zh, people: String = "") async throws -> String {
         let confirmed = glossary.terms.map(\.canonical)
-        var prompt = Prompts.note(kind, title: title, date: date, text: corrected, confirmed: confirmed)
+        var prompt = language == .en
+            ? Prompts.noteEN(kind, title: title, date: date, text: corrected, confirmed: confirmed)
+            : Prompts.note(kind, title: title, date: date, text: corrected, confirmed: confirmed)
         if !people.isEmpty { prompt += "\n\n" + people }
-        let english = language == .en && kind != .restored   // the restoration stays in the speakers' own words
-        let out = try await provider.complete([ChatMessage(role: "user", content: english ? prompt + TranslationPrompts.englishWriting : prompt)])
+        let out = try await provider.complete([ChatMessage(role: "user", content: prompt)])
         return Self.stripFence(out)
     }
 

@@ -116,6 +116,10 @@ struct OnboardingView: View {
             }
             Text(Brand.slogan).font(.title3).foregroundStyle(.secondary)
             Text("录音 → 本机离线转录 → 纠错词库 → 会议纪要").font(.callout).foregroundStyle(.secondary)
+            HStack {
+                MeetingLanguagePicker().fixedSize()
+                Text("以后可在 设置 → 转录 修改").font(.caption).foregroundStyle(.secondary)
+            }
             privacyHighlight
             VStack(alignment: .leading, spacing: 10) {
                 feature("waveform", "转录在这台 Mac 上完成", "录音和转写文字不会离开本机。")
@@ -606,7 +610,7 @@ struct FirstRecordingTip: View {
 
     private func start() {
         Task {
-            await model.startRecording(title: "试录", project: nil, autoRun: true)
+            await model.startRecording(title: String(localized: "试录"), project: nil, autoRun: true)
             guard model.isRecordingActive else { return }
             for s in stride(from: 10, to: 0, by: -1) {
                 countdown = s

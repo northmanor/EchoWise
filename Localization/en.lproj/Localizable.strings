@@ -1207,3 +1207,30 @@
 "转录已暂停" = "Transcription Paused";
 "正在复制到「%@」" = "Copying to “%@”";
 "正在移动到「%@」" = "Moving to “%@”";
+
+/* Meeting language, stored labels, Q&A record */
+"# 问答记录｜%@" = "# Q&A Record | %@";
+"Teams 会议" = "Teams meeting";
+"　模型：%@" = "  Model: %@";
+"中文会议里夹杂的英文词照常识别。选「自动识别」时，每场会议按开头约 30 秒判断语言；发给大模型的提示和生成的纪要跟随会议语言。改动对之后的转录和生成生效。" = "English words in a Chinese meeting are still recognised. With Auto-detect, each meeting's language is judged from its first 30 seconds or so; the prompts sent to the model and the notes it writes follow the meeting language. Changes apply to later transcriptions and notes.";
+"人名" = "Person name";
+"以后可在 设置 → 转录 修改" = "You can change this later in Settings → Transcription";
+"会议主要语言" = "Meeting language";
+"会议语言" = "Meeting language";
+"会议里主要说的语言：用来转录，也决定发给大模型的提示和生成纪要的语言。选「自动识别」时按每场会议的内容判断。" = "The language mostly spoken in your meetings: used for transcription, and for the prompts sent to the model and the language of the notes. With Auto-detect it is judged per meeting.";
+"依据：%@　时间：%@" = "Based on: %@  Time: %@";
+"已生成新版本。" = "New version created.";
+"手动编辑" = "Manual edit";
+"数字" = "Number";
+"未加载纪要" = "No notes loaded";
+"术语" = "Term";
+"系统/产品" = "System/product";
+"纠错确认" = "Correction confirmed";
+"自动纠错复核" = "Auto-correction review";
+"自动识别" = "Auto-detect";
+"英文缩写" = "Acronym";
+"试录" = "Test recording";
+"追问 %lld：%@" = "Follow-up %lld: %@";
+"附件：%@" = "Attachments: %@";
+"默认" = "Default";
+"：" = ": ";

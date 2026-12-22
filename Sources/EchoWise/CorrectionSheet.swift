@@ -102,7 +102,7 @@ struct CorrectionSheet: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(n).").foregroundStyle(.secondary)
                 Text(s.terms.map { "「\($0)」" }.joined(separator: " / ")).font(.headline)
-                Text("出现 \(s.occurrences) 次 · \(s.kind)").font(.caption).foregroundStyle(.secondary)
+                Text("出现 \(s.occurrences) 次 · \(StoredLabel.display(s.kind))").font(.caption).foregroundStyle(.secondary)
                 if let a = autoApplied[s.id] {
                     Text("已自动改为「\(a)」").font(.caption.bold()).foregroundStyle(.green)
                 }

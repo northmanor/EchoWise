@@ -113,7 +113,7 @@ struct EditableNoteWebView: NSViewRepresentable {
 
     static func page(_ md: String) -> String {
         let first = md.components(separatedBy: "\n").first ?? ""
-        let prov = Provenance.text(of: first).map {
+        let prov = Provenance.text(of: first).map(Provenance.display).map {
             $0.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
         } ?? ""
         let body = NoteHTML.fragment(Provenance.strip(md), theme: .light)

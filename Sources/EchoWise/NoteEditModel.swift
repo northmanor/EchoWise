@@ -15,10 +15,10 @@ extension AppModel {
     }
 
     /// Names block for the correction / notes prompts (Teams invitees + your own misheard name).
-    func peopleHint(for m: Meeting) -> String {
+    func peopleHint(for m: Meeting, language: NoteLanguage = .zh) -> String {
         let me = selfName
         guard !(m.attendees ?? []).isEmpty || !me.name.isEmpty else { return "" }
-        return PeopleHints.prompt(attendees: m.attendees ?? [], me: me)
+        return PeopleHints.prompt(attendees: m.attendees ?? [], me: me, language: language)
     }
 
     /// The calendar meeting a recording belongs to: overlapping its time, preferring a matching title, then Teams.

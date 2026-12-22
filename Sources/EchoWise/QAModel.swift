@@ -109,10 +109,11 @@ extension AppModel {
                     guard let currentText = readTextLossy(noteURL(cur, k)) else { continue }
                     qaPhase[id] = String(localized: "正在生成「\(k.uiKindName)」新版本…")
                     let (sum, md) = try await QAService(provider: p).newVersion(item, kind: k, current: currentText, notes: notes,
-                        attachmentTexts: texts, history: qa[m.id] ?? [], title: cur.title, date: cur.dateString)
+                        attachmentTexts: texts, history: qa[m.id] ?? [], title: cur.title, date: cur.dateString,
+                        language: originalLanguage(cur))
                     let n = try await addNoteVersion(cur, k, markdown: md, model: item.model)
                     made.append(QANoteVersion(kind: k, version: n))
-                    summaries.append("**\(k.rawValue) v\(n)**：" + (sum.isEmpty ? "已生成新版本。" : sum))
+                    summaries.append("**\(k.uiKindName) v\(n)**" + String(localized: "：") + (sum.isEmpty ? String(localized: "已生成新版本。") : sum))
                 }
                 qaPhase[id] = nil
                 mutateQA(m.id, m) { items in
@@ -123,10 +124,15 @@ extension AppModel {
                 }
                 return
             }
-            let addendum = goal == .chat ? "\n\n（用户选择了「简单聊聊」：只回答问题，不要输出修改指令。）"
-                : goal == .edit ? "\n\n（用户选择了「修改已有的会议纪要」：请按要求输出修改指令。）" : ""
+            let lang = originalLanguage(cur)
+            let addendum = lang == .en
+                ? (goal == .chat ? "\n\n(The user chose \"Just chat\": only answer, output no edit instructions.)"
+                   : goal == .edit ? "\n\n(The user chose \"Edit existing meeting notes\": output edit instructions as requested.)" : "")
+                : (goal == .chat ? "\n\n（用户选择了「简单聊聊」：只回答问题，不要输出修改指令。）"
+                   : goal == .edit ? "\n\n（用户选择了「修改已有的会议纪要」：请按要求输出修改指令。）" : "")
             let answer = try await QAService(provider: p).answer(item, notes: notes, attachmentTexts: texts,
-                                                                 history: qa[m.id] ?? [], title: cur.title, date: cur.dateString, addendum: addendum)
+                                                                 history: qa[m.id] ?? [], title: cur.title, date: cur.dateString, addendum: addendum,
+                                                                 language: lang)
             var (text, edits) = QAEdits.parse(answer)
             if goal == .chat { edits = [] }
             var changes: [QANoteChange]? = nil

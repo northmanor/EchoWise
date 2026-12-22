@@ -37,7 +37,7 @@ public enum Exporter {
     static func plain(_ md: String) -> String {
         md.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
             var l = String(line)
-            if let p = Provenance.text(of: l) { return "〔\(p)〕" }
+            if let p = Provenance.text(of: l) { return "〔\(Provenance.display(p))〕" }
             while l.hasPrefix("#") { l.removeFirst() }
             return l.replacingOccurrences(of: "**", with: "").trimmingCharacters(in: .whitespaces)
         }.joined(separator: "\n")
@@ -60,7 +60,7 @@ public enum Exporter {
             let isItem = line.hasPrefix("- ") || line.hasPrefix("* ") || line.range(of: #"^\d+\.\s"#, options: .regularExpression) != nil
             if inList && !isItem { html += "</ul>"; inList = false }
             if line.isEmpty { continue }
-            if let p = Provenance.text(of: line) { html += "<p style='color:#8a8a8a;font-size:9pt'>\(esc(p))</p>"; continue }
+            if let p = Provenance.text(of: line) { html += "<p style='color:#8a8a8a;font-size:9pt'>\(esc(Provenance.display(p)))</p>"; continue }
             if let r = line.range(of: #"^#{1,6}\s"#, options: .regularExpression) {
                 let level = line[r].filter { $0 == "#" }.count
                 html += "<h\(level)>\(esc(String(line[r.upperBound...])))</h\(level)>"

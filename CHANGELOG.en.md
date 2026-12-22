@@ -3,6 +3,8 @@
 **English** | [中文](CHANGELOG.md)
 
 ## 0.01 (2026-12-22)
+- Meeting language (Auto-detect / 中文 / English): choose it on the setup assistant's welcome page and change it any time in Settings → Transcription. It is used for on-device transcription and sets the language of the prompts sent to the model and of the generated notes.
+- With the English interface, saved content such as the notes' provenance line, glossary sources, suspect-word categories and the Q&A record is also shown in English.
 - Bilingual UI (Simplified Chinese / English): switch in Settings → About (or on the setup assistant's welcome page) between Follow System / 简体中文 / English. The app name stays EchoWise.
 - Redesigned setup assistant: highlights that your data stays on this Mac, makes permission requests clearer, and lets you enter a custom enterprise LLM service right in the assistant.
 - "Department" is now "Tags": tag meetings and filter by tag. The former color tag menu is now "Color Tags…".
