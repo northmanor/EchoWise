@@ -9,7 +9,7 @@ extension AppModel {
     func openReview(_ m: Meeting) {
         guard let q = store.loadJSON(ReviewQueue.self, from: m.reviewURL), !q.items.isEmpty else {
             edit(m.id) { $0.pendingReview = nil }
-            errorMessage = "这场会议没有待复核的纠错词了。"
+            errorMessage = String(localized: "这场会议没有待复核的纠错词了。")
             return
         }
         pendingReview = (m.id, q)
@@ -80,9 +80,10 @@ extension AppModel {
                 busy[id] = nil
                 edit(id) { $0.pendingReview = nil; $0.error = nil }
                 if touchedNotes, let cur = meetings.first(where: { $0.id == id }) { republishNotes(cur) }
-                let msg = "复核完成：\(learned.count) 条写进纠错词库" + (changed > 0 ? "，改动了 \(changed) 处自动纠错的结果" : "")
-                    + (touchedNotes ? "，已同步修改纪要。" : "。")
-                edit(id) { $0.error = "提示：" + msg }
+                var msg = String(localized: "复核完成：\(learned.count) 条写进纠错词库")
+                if changed > 0 { msg += String(localized: "，改动了 \(changed) 处自动纠错的结果") }
+                msg += touchedNotes ? String(localized: "，已同步修改纪要。") : String(localized: "。")
+                edit(id) { $0.error = String(localized: "提示：\(msg)") }
             } catch {
                 busy[id] = nil
                 errorMessage = error.localizedDescription
@@ -97,7 +98,7 @@ extension AppModel {
     func discardReview(_ m: Meeting) {
         pendingReview = nil
         try? FileManager.default.removeItem(at: m.reviewURL)
-        edit(m.id) { $0.pendingReview = nil; if $0.error?.contains("复核纠错") == true { $0.error = nil } }
+        edit(m.id) { $0.pendingReview = nil; if let e = $0.error, e.contains("复核纠错") || e.contains(String(localized: "复核纠错")) { $0.error = nil } }
     }
 
     /// Re-export each generated note in the format it was published in (after the review changed it).
@@ -111,8 +112,8 @@ extension AppModel {
     func notifyReview(_ title: String, count: Int) {
         guard autoNotify else { return }
         let c = UNMutableNotificationContent()
-        c.title = "EchoWise：有 \(count) 个纠错词等你确认"
-        c.body = "「\(title)」已自动纠错，把握低的词保持原样。打开会议点「复核纠错」逐条确认，确认结果会记进纠错词库。"
+        c.title = String(localized: "EchoWise：有 \(count) 个纠错词等你确认")
+        c.body = String(localized: "「\(title)」已自动纠错，把握低的词保持原样。打开会议点「复核纠错」逐条确认，确认结果会记进纠错词库。")
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
     }
 
@@ -133,7 +134,7 @@ extension AppModel {
             let n = glossary.addCandidates(found.map { LearnCandidate(original: $0.original, corrected: $0.corrected, meetingID: id, context: $0.context) })
             if n > 0 {
                 saveGlossary()
-                edit(id) { $0.error = "提示：从你的修改里发现 \(n) 处可能的识别错误，可在 设置 →「纠错词库」→「待加入」一键加入，以后自动改正。" }
+                edit(id) { $0.error = String(localized: "提示：从你的修改里发现 \(n) 处可能的识别错误，可在 设置 →「纠错词库」→「待加入」一键加入，以后自动改正。") }
             }
         }
     }

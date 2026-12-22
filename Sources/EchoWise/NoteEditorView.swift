@@ -50,9 +50,9 @@ struct NoteEditorPane: View {
     }
 
     static let tools: [(cmd: String, icon: String, help: String)] = [
-        ("bold", "bold", "加粗（⌘B）"), ("italic", "italic", "斜体（⌘I）"), ("underline", "underline", "下划线（⌘U）"),
-        ("strikeThrough", "strikethrough", "删除线"), ("insertUnorderedList", "list.bullet", "项目符号列表"),
-        ("insertOrderedList", "list.number", "编号列表"), ("undo", "arrow.uturn.backward", "撤销（⌘Z）"), ("redo", "arrow.uturn.forward", "重做（⇧⌘Z）"),
+        ("bold", "bold", String(localized: "加粗（⌘B）")), ("italic", "italic", String(localized: "斜体（⌘I）")), ("underline", "underline", String(localized: "下划线（⌘U）")),
+        ("strikeThrough", "strikethrough", String(localized: "删除线")), ("insertUnorderedList", "list.bullet", String(localized: "项目符号列表")),
+        ("insertOrderedList", "list.number", String(localized: "编号列表")), ("undo", "arrow.uturn.backward", String(localized: "撤销（⌘Z）")), ("redo", "arrow.uturn.forward", String(localized: "重做（⇧⌘Z）")),
     ]
 
     private func finish() {

@@ -26,10 +26,10 @@ public enum AutoFollowUp: String, Codable, CaseIterable, Sendable, Identifiable 
     public var id: String { rawValue }
     public var title: String {
         switch self {
-        case .recordOnly: return "只录音"
-        case .transcribe: return "录音 + 自动转录"
-        case .correct: return "录音 + 自动转录 + 纠错"
-        case .notes: return "录音 + 自动转录 + 纠错 + 生成纪要"
+        case .recordOnly: return String(localized: "只录音")
+        case .transcribe: return String(localized: "录音 + 自动转录")
+        case .correct: return String(localized: "录音 + 自动转录 + 纠错")
+        case .notes: return String(localized: "录音 + 自动转录 + 纠错 + 生成纪要")
         }
     }
     /// Last pipeline step to run automatically, nil = none.
@@ -157,9 +157,9 @@ public enum AutoRecordRules {
     /// Why this meeting will not be recorded automatically (nil = it will). A manual setting wins over everything:
     /// 一定自动录 skips the accept / Teams checks and the 白名单 / 黑名单; 不录 always blocks.
     public static func reason(_ m: CalendarMeeting, _ c: AutoRecordConfig, days: HolidayDays = .init()) -> String? {
-        if let o = c.overrides[m.id] { return o ? nil : "你手动设为不录" }
-        if !m.isTeams { return "不是 Teams 会议" }
-        if !m.accepted { return "未接受（\(m.reply)）" }
+        if let o = c.overrides[m.id] { return o ? nil : String(localized: "你手动设为不录") }
+        if !m.isTeams { return String(localized: "不是 Teams 会议") }
+        if !m.accepted { return String(localized: "未接受（\(m.reply)）") }
         return blockReason(title: m.title, start: m.start, c, days: days)
     }
 
@@ -168,14 +168,14 @@ public enum AutoRecordRules {
     public static func blockReason(title: String, start: Date, _ c: AutoRecordConfig, days: HolidayDays = .init(),
                                    calendar: Calendar = .current) -> String? {
         let key = dayKey(start)
-        if c.blockedDates.contains(key) { return "黑名单日期" }
-        if c.skipHolidays, days.rest.contains(key) { return "法定节假日" }
-        if c.skipWeekends, calendar.isDateInWeekend(start), !(c.recordOnMakeupWorkdays && days.work.contains(key)) { return "周末" }
-        if let k = c.blacklist.first(where: { $0.on && $0.matches(title) }) { return "黑名单关键词「\(k.text)」" }
+        if c.blockedDates.contains(key) { return String(localized: "黑名单日期") }
+        if c.skipHolidays, days.rest.contains(key) { return String(localized: "法定节假日") }
+        if c.skipWeekends, calendar.isDateInWeekend(start), !(c.recordOnMakeupWorkdays && days.work.contains(key)) { return String(localized: "周末") }
+        if let k = c.blacklist.first(where: { $0.on && $0.matches(title) }) { return String(localized: "黑名单关键词「\(k.text)」") }
         if c.whitelistOn {
             let ticked = c.whitelist.filter(\.on)
-            if ticked.isEmpty { return "白名单为空" }
-            if !ticked.contains(where: { $0.matches(title) }) { return "不在白名单" }
+            if ticked.isEmpty { return String(localized: "白名单为空") }
+            if !ticked.contains(where: { $0.matches(title) }) { return String(localized: "不在白名单") }
         }
         return nil
     }
@@ -323,7 +323,7 @@ public final class CalendarReader: @unchecked Sendable {
                                     title: (e.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
                                     start: e.startDate, end: e.endDate, accepted: accepted,
                                     isTeams: AutoRecordRules.isTeamsText(text), allDay: e.isAllDay)
-            m.reply = mine.map { Self.replyText($0.participantStatus) } ?? (organizedByMe ? "你组织的" : (e.attendees?.isEmpty ?? true) ? "你的日程" : "未找到你的回复")
+            m.reply = mine.map { Self.replyText($0.participantStatus) } ?? (organizedByMe ? String(localized: "你组织的") : (e.attendees?.isEmpty ?? true) ? String(localized: "你的日程") : String(localized: "未找到你的回复"))
             let people = ([e.organizer].compactMap { $0 } + (e.attendees ?? []))
                 .filter { $0.participantType != .room && $0.participantType != .resource }
                 .map { $0.name ?? email($0) ?? "" }
@@ -337,12 +337,12 @@ public final class CalendarReader: @unchecked Sendable {
 
     static func replyText(_ s: EKParticipantStatus) -> String {
         switch s {
-        case .accepted: return "已接受"
-        case .tentative: return "暂定"
-        case .declined: return "已拒绝"
-        case .pending: return "未回复"
-        case .delegated: return "已委托"
-        default: return "未知"
+        case .accepted: return String(localized: "已接受")
+        case .tentative: return String(localized: "暂定")
+        case .declined: return String(localized: "已拒绝")
+        case .pending: return String(localized: "未回复")
+        case .delegated: return String(localized: "已委托")
+        default: return String(localized: "未知")
         }
     }
 }

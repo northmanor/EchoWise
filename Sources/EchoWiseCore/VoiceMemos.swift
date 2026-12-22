@@ -55,7 +55,7 @@ public enum VoiceMemos {
     }
 
     static func defaultTitle(_ d: Date) -> String {
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH:mm"; return "录音 \(f.string(from: d))"
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd HH:mm"; return String(localized: "录音 \(f.string(from: d))")
     }
 
     struct Meta { var title: String?; var date: Date?; var duration: Double? }

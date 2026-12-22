@@ -79,7 +79,7 @@ struct SearchResultsSheet: View {
             .padding(.vertical, 4).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("打开这场会议的\(model.noteTab(for: m))")
+        .help("打开这场会议的\(NSLocalizedString(model.noteTab(for: m), comment: ""))")
     }
 
     private func highlighted(_ s: String, _ words: [String]) -> AttributedString {

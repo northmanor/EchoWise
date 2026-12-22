@@ -58,7 +58,7 @@ struct BilingualNotePane: View {
                         .foregroundStyle(Color.accentColor).monospacedDigit()
                 }
             }
-            ThinkingPlaceholder(phase: "大模型正在依据原文翻译，保留卡片、徽章和表格")
+            ThinkingPlaceholder(phase: String(localized: "大模型正在依据原文翻译，保留卡片、徽章和表格"))
         }
         .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 8).fill(Color.accentColor.opacity(0.05)))

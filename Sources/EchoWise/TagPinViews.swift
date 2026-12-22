@@ -6,7 +6,7 @@ import SwiftUI
 
 extension AppModel {
     private func saveTags() {
-        do { try TagStore.save(tags) } catch { errorMessage = "标签没能保存：\(error.localizedDescription)" }
+        do { try TagStore.save(tags) } catch { errorMessage = String(localized: "标签没能保存：\(error.localizedDescription)") }
     }
 
     func tags(of m: Meeting) -> [MeetingTag] {
@@ -62,15 +62,15 @@ extension AppModel {
     func notesFolder(_ m: Meeting) -> URL? { m.outputDir }
 
     func copyFolderPath(_ m: Meeting) {
-        guard let u = notesFolder(m) else { errorMessage = "这场会议还没有所属项目，没有会议文件夹。"; return }
+        guard let u = notesFolder(m) else { errorMessage = String(localized: "这场会议还没有所属项目，没有会议文件夹。"); return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(u.path, forType: .string)
     }
 
     func openNotesFolder(_ m: Meeting) {
-        guard let u = notesFolder(m) else { errorMessage = "这场会议还没有所属项目，没有会议文件夹。"; return }
+        guard let u = notesFolder(m) else { errorMessage = String(localized: "这场会议还没有所属项目，没有会议文件夹。"); return }
         guard FileManager.default.fileExists(atPath: u.path) else {
-            errorMessage = "会议纪要文件夹还没有创建：转录完成后才会生成。\n\(u.path)"; return
+            errorMessage = String(localized: "会议纪要文件夹还没有创建：转录完成后才会生成。\n\(u.path)"); return
         }
         NSWorkspace.shared.open(u)
     }
@@ -208,7 +208,7 @@ struct MeetingTagsBar: View {
             ForEach(ts.prefix(4)) { t in TagChip(tag: t) }
             if ts.count > 4 { Text("+\(ts.count - 4)").font(.caption).foregroundStyle(.secondary) }
             Button { showSheet = true } label: { Image(systemName: ts.isEmpty ? "tag" : "tag.fill") }
-                .buttonStyle(.borderless).help(ts.isEmpty ? "分配标签" : "标签：" + ts.map(\.name).joined(separator: "、") + "（点击修改）")
+                .buttonStyle(.borderless).help(ts.isEmpty ? String(localized: "分配标签") : String(localized: "标签：\(ts.map(\.name).joined(separator: "、"))（点击修改）"))
         }
         .contentShape(Rectangle())
         .onTapGesture { showSheet = true }

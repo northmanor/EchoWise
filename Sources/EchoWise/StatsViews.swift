@@ -19,7 +19,7 @@ struct RecordingCountsBar: View {
         .font(.caption).padding(.horizontal, 12).padding(.top, 4)
         .help("录音场次（含已归档的会议）")
     }
-    private func item(_ label: String, _ n: Int) -> some View {
+    private func item(_ label: LocalizedStringKey, _ n: Int) -> some View {
         HStack(spacing: 3) {
             Text(label).foregroundStyle(.secondary)
             Text("\(n)").monospacedDigit().fontWeight(.semibold)
@@ -32,7 +32,10 @@ struct RecordingStatsDrawer: View {
     @EnvironmentObject var model: AppModel
     @Binding var isPresented: Bool
     @State private var month = Calendar.current.dateInterval(of: .month, for: Date())!.start
-    enum Preset: String, CaseIterable { case month = "本月", three = "过去三个月", year = "过去一年", custom = "自定义" }
+    enum Preset: String, CaseIterable {
+        case month = "本月", three = "过去三个月", year = "过去一年", custom = "自定义"
+        var label: String { NSLocalizedString(rawValue, comment: "") }  // rawValue is the localization key
+    }
     @State private var preset: Preset = .month
     @State private var from = Calendar.current.dateInterval(of: .month, for: Date())!.start
     @State private var to = Date()
@@ -125,7 +128,7 @@ struct RecordingStatsDrawer: View {
                 Spacer()
                 Text("共 \(total) 场").font(.callout.monospacedDigit().weight(.semibold)).foregroundStyle(Color.accentColor)
             }
-            Picker("", selection: $preset) { ForEach(Preset.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+            Picker("", selection: $preset) { ForEach(Preset.allCases, id: \.self) { Text($0.label).tag($0) } }
                 .pickerStyle(.segmented).labelsHidden()
             if preset == .custom {
                 HStack {

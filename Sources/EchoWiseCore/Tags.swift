@@ -49,7 +49,7 @@ public enum PinRules {
     }
     /// nil = may pin; otherwise why not.
     public static func refusal(pinnedCount: Int, limit: Int) -> String? {
-        pinnedCount >= limit ? "最多置顶 \(limit) 场会议。先取消置顶一场，或在 设置 →「纪要默认」→「左侧列表」里调大上限。" : nil
+        pinnedCount >= limit ? String(localized: "最多置顶 \(limit) 场会议。先取消置顶一场，或在 设置 →「纪要默认」→「左侧列表」里调大上限。") : nil
     }
 }
 

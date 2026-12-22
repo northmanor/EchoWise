@@ -43,7 +43,7 @@ extension AppModel {
                     if silent, UserDefaults.standard.string(forKey: "skippedUpdate") == r.tag { return }
                     self.updatePrompt = .remote(r)
                 } else if !silent {
-                    self.updatePrompt = .info("已是最新版本", "当前版本 v\(current)，GitHub 上最新的是 v\(r.displayVersion)。")
+                    self.updatePrompt = .info(String(localized: "已是最新版本"), String(localized: "当前版本 v\(current)，GitHub 上最新的是 v\(r.displayVersion)。"))
                 }
             } catch {
                 guard let self, !silent else { return }
@@ -51,9 +51,9 @@ extension AppModel {
                 if let p = Updater.check(current: current, folder: folder) {
                     self.updatePrompt = .available(p)
                 } else {
-                    self.updatePrompt = .info("暂时无法检查更新", error.localizedDescription
-                        + "\n\n也可以到 https://github.com/\(Updater.repo)/releases 手动下载安装包（EchoWise-x.y.z.dmg），"
-                        + "放进「\(folder.lastPathComponent)」文件夹后再点「检查更新」，或直接双击安装。")
+                    self.updatePrompt = .info(String(localized: "暂时无法检查更新"), error.localizedDescription
+                        + "\n\n" + String(localized: "也可以到 https://github.com/\(Updater.repo)/releases 手动下载安装包（EchoWise-x.y.z.dmg），")
+                        + String(localized: "放进「\(folder.lastPathComponent)」文件夹后再点「检查更新」，或直接双击安装。"))
                 }
             }
         }
@@ -69,8 +69,8 @@ extension AppModel {
                 self?.installUpdate(p)
             } catch {
                 self?.updateProgress = nil
-                self?.updatePrompt = .info("下载新版本失败", error.localizedDescription
-                    + "\n\n也可以到 \(r.pageURL.absoluteString) 手动下载。")
+                self?.updatePrompt = .info(String(localized: "下载新版本失败"), error.localizedDescription
+                    + "\n\n" + String(localized: "也可以到 \(r.pageURL.absoluteString) 手动下载。"))
             }
         }
     }
@@ -79,10 +79,10 @@ extension AppModel {
 
     private func canUpdateNow() -> Bool {
         if let id = recordingID, meetings.contains(where: { $0.id == id }) {
-            updatePrompt = .info("正在录音，暂不更新", "请先结束录音，再检查更新。"); return false
+            updatePrompt = .info(String(localized: "正在录音，暂不更新"), String(localized: "请先结束录音，再检查更新。")); return false
         }
         if !busy.isEmpty || batch != nil {
-            updatePrompt = .info("有任务正在运行，暂不更新", "请等转录 / 纠错 / 生成纪要完成，或先「中断」，再检查更新。"); return false
+            updatePrompt = .info(String(localized: "有任务正在运行，暂不更新"), String(localized: "请等转录 / 纠错 / 生成纪要完成，或先「中断」，再检查更新。")); return false
         }
         return true
     }
@@ -94,7 +94,7 @@ extension AppModel {
             try Updater.stageAndScheduleInstall(p, target: target, pid: ProcessInfo.processInfo.processIdentifier)
             NSApp.terminate(nil)   // the installer waits for this, replaces the app and opens the new version
         } catch {
-            updatePrompt = .info("更新失败", error.localizedDescription + "\n\n也可以手动双击安装包：\(p.url.path)")
+            updatePrompt = .info(String(localized: "更新失败"), error.localizedDescription + "\n\n" + String(localized: "也可以手动双击安装包：\(p.url.path)"))
         }
     }
 }
@@ -119,8 +119,8 @@ struct UpdateAlert: ViewModifier {
                 case .remote(let r):
                     let notes = UpdateAlert.summary(r.notes)
                     return Alert(title: Text("发现新版本 v\(r.displayVersion)"),
-                                 message: Text("当前版本 v\(AppModel.bareVersion)。" + (notes.isEmpty ? "" : "\n\n\(notes)\n\n")
-                                               + "EchoWise 会下载新版本（约 \(max(1, r.size / 1_000_000)) MB），然后自动退出、替换并重新打开，会议和设置都会保留。"),
+                                 message: Text(String(localized: "当前版本 v\(AppModel.bareVersion)。") + (notes.isEmpty ? "" : "\n\n\(notes)\n\n")
+                                               + String(localized: "EchoWise 会下载新版本（约 \(max(1, r.size / 1_000_000)) MB），然后自动退出、替换并重新打开，会议和设置都会保留。")),
                                  primaryButton: .default(Text("下载并更新")) { model.downloadAndInstall(r) },
                                  secondaryButton: .cancel(Text("以后再说")) { model.skipUpdate(r) })
                 case .available(let pkg):

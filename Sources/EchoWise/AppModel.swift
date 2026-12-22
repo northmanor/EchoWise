@@ -8,8 +8,6 @@ struct ProviderSettings: Codable, Equatable {
     var presetID = ""
     var baseURL = ""
     var model = ""
-    /// Legacy (0.1.6): one account type for every service. Now kept per service in AppModel.accountTypes.
-    var account: String?
 }
 
 /// Run file I/O and text crunching away from the main thread. The project folder usually lives in
@@ -45,15 +43,6 @@ final class AppModel: ObservableObject {
     var allPresets: [ProviderPreset] { ProviderPreset.builtins + customProviders.map(\.preset) }
     var currentPreset: ProviderPreset? { allPresets.first { $0.id == provider.presetID } }
     var isCustom: Bool { CustomProvider.isCustomID(provider.presetID) }
-    /// 个人账号 / 企业账号 per service (preset id -> "personal" | "enterprise"); default personal.
-    @Published var accountTypes: [String: String] = UserDefaults.standard.dictionary(forKey: "accountTypes") as? [String: String] ?? [:] {
-        didSet { UserDefaults.standard.set(accountTypes, forKey: "accountTypes") }
-    }
-    var accountType: String {
-        get { accountTypes[provider.presetID] ?? "personal" }
-        set { accountTypes[provider.presetID] = newValue }
-    }
-    var accountLabel: String { accountType == "enterprise" ? "企业账号" : "个人账号" }
     /// Translations being made ("meeting|kind|lang" -> start time) and their last errors.
     @Published var translating: [String: Date] = [:]
     @Published var translationErrors: [String: String] = [:]
@@ -67,14 +56,13 @@ final class AppModel: ObservableObject {
     init() {
         Self.migrateLegacyDefaults()
         if let d = UserDefaults.standard.data(forKey: "provider"), let p = try? JSONDecoder().decode(ProviderSettings.self, from: d) { provider = p }
-        if let legacy = provider.account, accountTypes[provider.presetID] == nil { accountTypes[provider.presetID] = legacy }   // 0.1.6 → per service
-        provider.account = nil
+        UserDefaults.standard.removeObject(forKey: "accountTypes")   // 账号类型 was dropped in 0.01
         migrateLegacyProviders()
         if !onboardingDone { resetOnboarding() }   // unfinished onboarding always restarts from step 0
         reload()
         recoverInterruptedRecordings()
         if let why = Updater.takeFailure() {
-            updatePrompt = .info("自动更新没有完成", why + "\n\n已为你打开新版本的安装包：把 EchoWise 拖到「应用程序」，选「替换」即可。详细记录在 ~/Library/Logs/EchoWise/update.log。")
+            updatePrompt = .info(String(localized: "自动更新没有完成"), String(localized: "\(why)\n\n已为你打开新版本的安装包：把 EchoWise 拖到「应用程序」，选「替换」即可。详细记录在 ~/Library/Logs/EchoWise/update.log。"))
         }
         else if onboardingDone { autoCheckForUpdateIfDue() }   // quiet daily check against GitHub Releases
         // Disk use for the toolbar: now, then once a minute (recordings grow, steps write files).
@@ -96,12 +84,12 @@ final class AppModel: ObservableObject {
             if let n = m.parts, n > 1 {   // quit while recording part n: join what was captured onto the earlier parts
                 try? m.appendPart(n)
                 m.status = .recorded; m.duration = AudioConverter.duration(of: m.audioURL)
-                m.error = "上次录音被意外中断，已保留中断前录下的 \(n) 段。"
+                m.error = String(localized: "上次录音被意外中断，已保留中断前录下的 \(n) 段。")
                 update(m); continue
             }
             let d = AudioConverter.duration(of: m.audioURL)
-            if d > 0 { m.status = .recorded; m.duration = d; m.error = "上次录音被意外中断，已保留中断前的 \(formatDuration(d))。" }
-            else { m.status = .failed; m.error = "上次录音被意外中断，录音文件无法读取。" }
+            if d > 0 { m.status = .recorded; m.duration = d; m.error = String(localized: "上次录音被意外中断，已保留中断前的 \(formatDuration(d))。") }
+            else { m.status = .failed; m.error = String(localized: "上次录音被意外中断，录音文件无法读取。") }
             update(m)
         }
     }
@@ -198,6 +186,8 @@ final class AppModel: ObservableObject {
     /// Meeting id -> bytes of its recording and of its text files (toolbar total, 设置 → 清除历史).
     @Published var usage: [String: MeetingUsage] = [:]
     var storageTask: Task<Void, Never>?
+    /// 清除历史 was opened this session: storage totals include the project folders too.
+    var storageIncludesProjects = false
 
     /// Part being recorded for `recordingID` (2… = you rejoined a Teams meeting; appended to the same meeting).
     var recordingPart = 1
@@ -219,9 +209,9 @@ final class AppModel: ObservableObject {
             if captureSystemAudio && SystemAudioCapture.isSupported { try? systemCapture.start(to: m.partSystemURL(n)) }
             m.parts = n
             m.status = .recording
-            m.error = "提示：你重新加入了会议，正在录制第 \(n) 段，结束后会自动合并到这场会议的录音里。"
+            m.error = rejoinNote(n)
             if m.stepTimes?.isEmpty == false {   // transcribed in between: the old results miss the new part
-                m.error! += "之前的转录 / 纪要不包含这一段，请在合并后重新转录。"
+                m.error! += String(localized: "之前的转录 / 纪要不包含这一段，请在合并后重新转录。")
             }
             partBase = m.duration
             recordingPart = n
@@ -229,8 +219,13 @@ final class AppModel: ObservableObject {
             update(m)
         } catch {
             recorder.stop(); systemCapture.stop()
-            edit(id) { $0.error = "提示：重新入会后没能继续录音（\(error.localizedDescription)）。" }
+            edit(id) { $0.error = String(localized: "提示：重新入会后没能继续录音（\(error.localizedDescription)）。") }
         }
+    }
+
+    /// Notice shown while part `n` records; joinPart replaces it once the part is joined (matched by prefix).
+    func rejoinNote(_ n: Int) -> String {
+        String(localized: "提示：你重新加入了会议，正在录制第 \(n) 段，结束后会自动合并到这场会议的录音里。")
     }
 
     /// Join part `n` onto the meeting's recording (off the main thread), then continue.
@@ -241,11 +236,14 @@ final class AppModel: ObservableObject {
             while mixingIDs.contains(id) { try? await Task.sleep(nanoseconds: 300_000_000) }   // part 1 still mixing
             if let m = meetings.first(where: { $0.id == id }) {
                 do { try await offMain { try m.appendPart(n) } }
-                catch { edit(id) { $0.error = "提示：第 \(n) 段录音没能合并，已单独保存在会议文件夹里（\(error.localizedDescription)）。" } }
+                catch { edit(id) { $0.error = String(localized: "提示：第 \(n) 段录音没能合并，已单独保存在会议文件夹里（\(error.localizedDescription)）。") } }
                 let d = AudioConverter.duration(of: m.audioURL)
                 edit(id) {
                     if d > 0 { $0.duration = d }
-                    if $0.error?.hasPrefix("提示：你重新加入了会议") == true { $0.error = "提示：这场会议分 \(n) 段录制，已合并为一条录音。" }
+                    // Chinese prefix: notices stored by earlier versions; rejoinNote: the (localized) notice set by startPart.
+                    if let e = $0.error, e.hasPrefix("提示：你重新加入了会议") || e.hasPrefix(self.rejoinNote(n)) {
+                        $0.error = String(localized: "提示：这场会议分 \(n) 段录制，已合并为一条录音。")
+                    }
                 }
             }
             busy[id] = nil
@@ -258,10 +256,10 @@ final class AppModel: ObservableObject {
     func startRecording(title: String, project: URL?, autoRun: Bool, transcribeOnly: Bool = false, auto: Bool = false) async {
         guard recordingID == nil else { return }
         guard await Recorder.requestPermission() else {
-            errorMessage = "没有麦克风权限：系统设置 → 隐私与安全性 → 麦克风 → 打开 EchoWise"; return
+            errorMessage = String(localized: "没有麦克风权限：系统设置 → 隐私与安全性 → 麦克风 → 打开 EchoWise"); return
         }
         var m = Meeting.new(title: "")
-        m.title = title.trimmingCharacters(in: .whitespaces).isEmpty ? "会议 \(m.id)" : title
+        m.title = title.trimmingCharacters(in: .whitespaces).isEmpty ? String(localized: "会议 \(m.id)") : title
         m.autoRun = transcribeOnly ? false : autoRun
         m.transcribeOnly = transcribeOnly ? true : nil
         m.autoRecorded = auto ? true : nil
@@ -274,7 +272,7 @@ final class AppModel: ObservableObject {
             try recorder.start(to: m.audioURL)
             if captureSystemAudio && SystemAudioCapture.isSupported {
                 do { try systemCapture.start(to: m.systemAudioURL); m.hasSystemAudio = true }
-                catch { m.error = "提示：这次只录了麦克风，没能同时录电脑播放的声音（\(error.localizedDescription)）。" }
+                catch { m.error = String(localized: "提示：这次只录了麦克风，没能同时录电脑播放的声音（\(error.localizedDescription)）。") }
             }
             m.status = .recording
             update(m)
@@ -291,7 +289,7 @@ final class AppModel: ObservableObject {
     var recordingPaused: Bool { recordingID.flatMap { id in meetings.first { $0.id == id } }?.status == .paused }
     var recordingTitle: String {
         guard let id = recordingID, let m = meetings.first(where: { $0.id == id }) else { return "" }
-        return (m.status == .paused ? "已暂停：" : "正在录音：") + m.title
+        return m.status == .paused ? String(localized: "已暂停：\(m.title)") : String(localized: "正在录音：\(m.title)")
     }
 
     /// Bring EchoWise to the front with the recording meeting selected (its project group expanded),
@@ -347,7 +345,7 @@ final class AppModel: ObservableObject {
         mixingIDs.insert(id)
         Task {
             do { try await offMain { try m.mixSystemAudio() } }
-            catch { edit(id) { $0.error = "提示：电脑声音没能合并进录音，只保留了麦克风录音（\(error.localizedDescription)）。" } }
+            catch { edit(id) { $0.error = String(localized: "提示：电脑声音没能合并进录音，只保留了麦克风录音（\(error.localizedDescription)）。") } }
             let d = AudioConverter.duration(of: m.audioURL)
             edit(id) { if d > 0 { $0.duration = d } }
             mixingIDs.remove(id)
@@ -367,7 +365,7 @@ final class AppModel: ObservableObject {
             recordingPart = 1; partBase = 0
             try? FileManager.default.removeItem(at: m.partMicURL(n))
             try? FileManager.default.removeItem(at: m.partSystemURL(n))
-            edit(id) { $0.status = .recorded; $0.parts = n - 1 > 1 ? n - 1 : nil; $0.error = "提示：已放弃第 \(n) 段录音，之前录下的部分保留。" }
+            edit(id) { $0.status = .recorded; $0.parts = n - 1 > 1 ? n - 1 : nil; $0.error = String(localized: "提示：已放弃第 \(n) 段录音，之前录下的部分保留。") }
             return
         }
         recordingPart = 1; partBase = 0
@@ -415,12 +413,11 @@ final class AppModel: ObservableObject {
             let active = provider.presetID == old
             let url = active ? provider.baseURL : (urls[old] ?? "")
             guard !url.isEmpty else { continue }
-            let name = URL(string: url)?.host.map { $0 == "127.0.0.1" || $0 == "localhost" ? "本机服务" : $0 }
+            let name = URL(string: url)?.host.map { $0 == "127.0.0.1" || $0 == "localhost" ? String(localized: "本机服务") : $0 }
                 ?? CustomProvider.suggestedName(existing: added)
             let c = CustomProvider(name: name, baseURL: url, model: active ? provider.model : (models[old] ?? ""))
             let key = Keychain.get(old)
             if !key.isEmpty { Keychain.set(key, for: c.id) }
-            if let t = accountTypes[old] { accountTypes[c.id] = t }
             added.append(c)
             if active { provider = ProviderSettings(presetID: c.id, baseURL: c.baseURL, model: c.model) }
         }
@@ -478,8 +475,8 @@ final class AppModel: ObservableObject {
         case PipelineError.network, PipelineError.notConnected, PipelineError.http, PipelineError.badModelOutput, PipelineError.missingConfig:
             let d = diagnose(error)
             var lines = [d.title] + d.suggestions.map { "· \($0)" }
-            if let c = d.command { lines.append("终端运行：\(c)") }
-            if !d.detail.isEmpty { lines.append("原因：\(d.detail.prefix(300))") }
+            if let c = d.command { lines.append(String(localized: "终端运行：\(c)")) }
+            if !d.detail.isEmpty { lines.append(String(localized: "原因：\(String(d.detail.prefix(300)))")) }
             return lines.joined(separator: "\n")
         default:
             return error.localizedDescription
@@ -487,8 +484,8 @@ final class AppModel: ObservableObject {
     }
 
     func makeProvider(for meetingID: String? = nil) throws -> OpenAICompatibleProvider {
-        guard let url = URL(string: provider.baseURL), url.scheme != nil else { throw PipelineError.missingConfig("模型服务地址（设置 → 模型）") }
-        let name = currentPreset?.name ?? "模型"
+        guard let url = URL(string: provider.baseURL), url.scheme != nil else { throw PipelineError.missingConfig(String(localized: "模型服务地址（设置 → 模型）")) }
+        let name = currentPreset?.name ?? String(localized: "模型")
         var p = OpenAICompatibleProvider(displayName: name, baseURL: url, apiKey: apiKey, model: provider.model)
         // Long meetings: one note can take ~15 min on a large model.
         p.timeout = 1860
@@ -540,7 +537,7 @@ final class AppModel: ObservableObject {
     /// 「由 DeepSeek · deepseek-flash 整理于 … · 转录：whisper.cpp v1.9.5 / large-v3-turbo」
     func provenanceLine(for m: Meeting, at date: Date = Date(), modelOverride: String? = nil) -> String {
         let base = (currentPreset?.name ?? "模型").replacingOccurrences(of: "（本机）", with: "")
-        let service = "\(base)（\(accountLabel)）"
+        let service = base
         let model = modelOverride ?? provider.model
         let engine = "本机离线引擎 whisper.cpp" + (transcriber.bundledVersion.map { " \($0)" } ?? "")
         return Provenance.line(service: service, model: model, at: date,
@@ -585,7 +582,7 @@ final class AppModel: ObservableObject {
 
     /// Display name: the name given in 新建项目, else the folder name.
     func projectName(_ path: String) -> String {
-        if path.isEmpty { return "未指定项目" }
+        if path.isEmpty { return String(localized: "未指定项目") }
         return projectEntries.first { $0.path == path }?.name ?? (path as NSString).lastPathComponent
     }
 
@@ -607,7 +604,7 @@ final class AppModel: ObservableObject {
 
     /// Remove an EMPTY project from EchoWise (no meeting, archived ones included). The folder on disk is not touched.
     func removeEmptyProject(_ path: String) {
-        guard meetings(inProject: path).isEmpty else { errorMessage = "项目里还有会议（含已归档的），不能直接删除。"; return }
+        guard meetings(inProject: path).isEmpty else { errorMessage = String(localized: "项目里还有会议（含已归档的），不能直接删除。"); return }
         projectEntries.removeAll { $0.path == path }; saveProjectEntries()
         recentProjects.removeAll { $0 == path }
         UserDefaults.standard.set(recentProjects, forKey: "recentProjects")
@@ -650,7 +647,7 @@ final class AppModel: ObservableObject {
                 else if let i = meetings.firstIndex(where: { $0.id == m.id }) { meetings[i] = r }
                 rememberProject(dest)
                 selection = r.id
-            } catch { errorMessage = "\(copy ? "复制" : "移动")失败：\(error.localizedDescription)" }
+            } catch { errorMessage = copy ? String(localized: "复制失败：\(error.localizedDescription)") : String(localized: "移动失败：\(error.localizedDescription)") }
             busy[m.id] = nil; relocating.remove(m.id)
         }
     }
@@ -690,7 +687,7 @@ final class AppModel: ObservableObject {
                 update(m)
                 selection = m.id
                 if autoRun { autoChain.insert(m.id); transcribe(m) }
-            } catch { errorMessage = "导入失败：\(error.localizedDescription)" }
+            } catch { errorMessage = String(localized: "导入失败：\(error.localizedDescription)") }
         }
         meetings.sort { $0.date > $1.date }
     }
@@ -711,7 +708,7 @@ final class AppModel: ObservableObject {
             } catch { failed.append("「\(memo.title)」：\(error.localizedDescription)") }
         }
         meetings.sort { $0.date > $1.date }
-        if !failed.isEmpty { errorMessage = "以下录音没能导入：\n" + failed.joined(separator: "\n") }
+        if !failed.isEmpty { errorMessage = String(localized: "以下录音没能导入：\n\(failed.joined(separator: "\n"))") }
     }
 
     // MARK: - edits that must not be clobbered by a running step
@@ -790,8 +787,8 @@ final class AppModel: ObservableObject {
         r.control?.cancel(); r.task?.cancel()
         autoChain.remove(id)
         busy[id] = nil; progress[id] = nil; pausedSteps.remove(id)
-        let kept = r.step == .notes ? "已经写完的纪要会保留，" : "之前的结果保留不变，"
-        edit(id) { $0.status = r.prior; $0.error = "已中断「\(r.step.title)」。\(kept)可以随时重新执行这一步。"; $0.serviceError = nil }
+        let kept = r.step == .notes ? String(localized: "已经写完的纪要会保留，") : String(localized: "之前的结果保留不变，")
+        edit(id) { $0.status = r.prior; $0.error = String(localized: "已中断「\(r.step.title)」。\(kept)可以随时重新执行这一步。"); $0.serviceError = nil }
         objectWillChange.send()
     }
 
@@ -809,14 +806,14 @@ final class AppModel: ObservableObject {
     func stopAllProcesses() { for r in runs.values { r.control?.cancel(); r.task?.cancel() } }
 
     func transcribe(_ m: Meeting) {
-        guard m.outputDir != nil else { errorMessage = "请先为这场会议选择项目文件夹"; return }
-        guard !joiningParts.contains(m.id) else { errorMessage = "这场会议的几段录音正在合并，请稍候再转录。"; return }
+        guard m.outputDir != nil else { errorMessage = String(localized: "请先为这场会议选择项目文件夹"); return }
+        guard !joiningParts.contains(m.id) else { errorMessage = String(localized: "这场会议的几段录音正在合并，请稍候再转录。"); return }
         guard m.audioCleared != true || FileManager.default.fileExists(atPath: m.audioURL.path) else {
-            errorMessage = "这场会议的录音已在「设置 → 清除历史」中删除，不能重新转录。需要的话可以从废纸篓把录音放回会议文件夹。"; return
+            errorMessage = String(localized: "这场会议的录音已在「设置 → 清除历史」中删除，不能重新转录。需要的话可以从废纸篓把录音放回会议文件夹。"); return
         }
         if m.needsMix, busy[m.id] == nil { mixRecording(m) { [weak self] in self?.transcribe(m) }; return }
         let id = m.id
-        guard runs[id] == nil else { errorMessage = "这场会议已有一个步骤在运行，请先等它完成或点「中断」。"; return }
+        guard runs[id] == nil else { errorMessage = String(localized: "这场会议已有一个步骤在运行，请先等它完成或点「中断」。"); return }
         let control = ProcessControl()
         let token = begin(id, .transcribe, control: control)
         busy[id] = "排队等待转录"; progress[id] = 0
@@ -854,13 +851,13 @@ final class AppModel: ObservableObject {
                 edit(id) {
                     $0.status = .transcribed; $0.model = r.modelName; $0.markDone(.transcribe)
                     if r.repetitionLoops > 0 {
-                        $0.error = "提示：有 \(r.repetitionLoops) 处音频未能识别，已标为「\(RepetitionGuard.marker)」。常见原因是录音音量太低或那段没有说话。"
+                        $0.error = String(localized: "提示：有 \(r.repetitionLoops) 处音频未能识别，已标为「\(RepetitionGuard.marker)」。常见原因是录音音量太低或那段没有说话。")
                     }
                 }
                 busy[id] = nil
                 finish(id, token)
                 if llmDeferred.remove(id) != nil, meetings.first(where: { $0.id == id })?.error == nil {
-                    edit(id) { $0.error = "提示：还没有配置大模型，这次只做了转录。在 设置 → 模型 配置好后，点「纠错」「生成纪要」即可继续。" }
+                    edit(id) { $0.error = String(localized: "提示：还没有配置大模型，这次只做了转录。在 设置 → 模型 配置好后，点「纠错」「生成纪要」即可继续。") }
                 }
                 if autoChain.contains(id), chainUntil[id] == .transcribe { autoChain.remove(id); chainUntil[id] = nil }
                 if autoChain.contains(id), let next = meetings.first(where: { $0.id == id }) { detect(next) }
@@ -880,10 +877,10 @@ final class AppModel: ObservableObject {
         let id = m.id
         guard let raw = readTextLossy(m.rawTextURL), !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             errorMessage = FileManager.default.fileExists(atPath: m.rawTextURL.path)
-                ? "转录稿是空的，请点「重新转录」。" : "请先完成转录（第 1 步）。"
+                ? String(localized: "转录稿是空的，请点「重新转录」。") : String(localized: "请先完成转录（第 1 步）。")
             return
         }
-        guard runs[id] == nil else { errorMessage = "这场会议已有一个步骤在运行，请先等它完成或点「中断」。"; return }
+        guard runs[id] == nil else { errorMessage = String(localized: "这场会议已有一个步骤在运行，请先等它完成或点「中断」。"); return }
         let token = begin(id, .correct)
         busy[id] = "检测纠错词"
         runs[id]?.task = Task {
@@ -931,10 +928,11 @@ final class AppModel: ObservableObject {
                     }
                     try applyDecisions(records, to: m)
                     edit(id) {
-                        $0.error = "提示：已自动纠错，采纳 \(queue.autoAppliedCount) 处把握高的建议"
-                            + (rest == 0 ? "。" : reviewAfterAuto
-                               ? "；另有 \(rest) 处把握低的词等你确认，点「复核纠错」逐条确认或修改，确认结果会写进纠错词库。"
-                               : "，其余 \(rest) 处保持原样。想逐条确认可点「重新纠错」。")
+                        let n = queue.autoAppliedCount
+                        $0.error = rest == 0 ? String(localized: "提示：已自动纠错，采纳 \(n) 处把握高的建议。")
+                            : reviewAfterAuto
+                            ? String(localized: "提示：已自动纠错，采纳 \(n) 处把握高的建议；另有 \(rest) 处把握低的词等你确认，点「复核纠错」逐条确认或修改，确认结果会写进纠错词库。")
+                            : String(localized: "提示：已自动纠错，采纳 \(n) 处把握高的建议，其余 \(rest) 处保持原样。想逐条确认可点「重新纠错」。")
                     }
                     if reviewAfterAuto && rest > 0 { notifyReview(cur.title, count: rest) }
                 } else {
@@ -999,10 +997,10 @@ final class AppModel: ObservableObject {
         let id = m.id
         autoChain.remove(id)   // last step
         guard let corrected = try? String(contentsOf: m.correctedURL, encoding: .utf8) else {
-            errorMessage = "请先完成纠错确认"; return
+            errorMessage = String(localized: "请先完成纠错确认"); return
         }
-        guard let folder = m.outputDir else { errorMessage = "该会议没有绑定项目文件夹"; return }
-        guard runs[id] == nil else { errorMessage = "这场会议已有一个步骤在运行，请先等它完成或点「中断」。"; return }
+        guard let folder = m.outputDir else { errorMessage = String(localized: "该会议没有绑定项目文件夹"); return }
+        guard runs[id] == nil else { errorMessage = String(localized: "这场会议已有一个步骤在运行，请先等它完成或点「中断」。"); return }
         let token = begin(id, .notes)
         busy[id] = "生成纪要 0/\(kinds.count) 已完成"; progress[id] = 0
         runs[id]?.task = Task {
@@ -1073,8 +1071,8 @@ final class AppModel: ObservableObject {
 
     /// Running steps and the live recording must finish first: deleting under them would corrupt state.
     private func blocker(_ ms: [Meeting]) -> String? {
-        if ms.contains(where: { $0.id == recordingID }) { return "有会议正在录音，请先结束录音。" }
-        if ms.contains(where: { busy[$0.id] != nil }) { return "有会议正在转录 / 纠错 / 生成纪要，请等它完成后再操作。" }
+        if ms.contains(where: { $0.id == recordingID }) { return String(localized: "有会议正在录音，请先结束录音。") }
+        if ms.contains(where: { busy[$0.id] != nil }) { return String(localized: "有会议正在转录 / 纠错 / 生成纪要，请等它完成后再操作。") }
         return nil
     }
 
@@ -1099,7 +1097,7 @@ final class AppModel: ObservableObject {
             projectEntries.removeAll { $0.path == path }; saveProjectEntries()
         }
         if let sel = selection, !meetings.contains(where: { $0.id == sel && !$0.isArchived }) { selection = visibleMeetings.first?.id }
-        if !failed.isEmpty { errorMessage = "以下会议没能删除：\n" + failed.joined(separator: "\n") }
+        if !failed.isEmpty { errorMessage = String(localized: "以下会议没能删除：\n\(failed.joined(separator: "\n"))") }
     }
 
     // MARK: - onboarding & startup connectivity
@@ -1113,7 +1111,7 @@ final class AppModel: ObservableObject {
 
     static var appVersion: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
-        return v.map { "v\($0)" } ?? "开发版"
+        return v.map { "v\($0)" } ?? String(localized: "开发版")
     }
 
     /// Fresh start for an unfinished onboarding: forget any half-entered provider choice.
@@ -1176,10 +1174,10 @@ final class AppModel: ObservableObject {
             recheckTask?.cancel(); recheckTask = nil
             serviceRecovered()
         } catch {
-            let name = currentPreset?.name ?? "大模型服务"
+            let name = currentPreset?.name ?? String(localized: "大模型服务")
             let d = diagnose(error)
             connectivityDiagnosis = d
-            connectivityIssue = "暂时连不上「\(name)」：\(d.title)。录音和本地转录不受影响；服务恢复后这条提示会自动消失。"
+            connectivityIssue = String(localized: "暂时连不上「\(name)」：\(d.title)。录音和本地转录不受影响；服务恢复后这条提示会自动消失。")
             scheduleRecheck()
         }
     }
@@ -1268,9 +1266,9 @@ final class AppModel: ObservableObject {
         case .verifying: downloads[m]?.phase = "校验中"
         case .finished:
             downloads[m] = nil; downloaders[m] = nil; modelsRevision += 1
-            downloadMessage = "✅ \(m.displayName) 已安装，可以开始转录了。"
+            downloadMessage = String(localized: "✅ \(m.displayName) 已安装，可以开始转录了。")
         case .failed(let msg): downloads[m] = nil; downloaders[m] = nil; downloadMessage = "❌ \(msg)"
-        case .cancelled: downloads[m] = nil; downloaders[m] = nil; downloadMessage = "已取消下载。"
+        case .cancelled: downloads[m] = nil; downloaders[m] = nil; downloadMessage = String(localized: "已取消下载。")
         }
     }
 
@@ -1301,7 +1299,7 @@ final class AppModel: ObservableObject {
             let t0 = Date()
             let r = try await p.complete([ChatMessage(role: "user", content: "只回复两个字：收到")])
             serviceRecovered()
-            return ConnectionTest(ok: true, message: "连接成功（\(String(format: "%.1f", Date().timeIntervalSince(t0))) 秒），模型回复：\(r.prefix(20))", diagnosis: nil)
+            return ConnectionTest(ok: true, message: String(localized: "连接成功（\(String(format: "%.1f", Date().timeIntervalSince(t0))) 秒），模型回复：\(String(r.prefix(20)))"), diagnosis: nil)
         } catch {
             let d = diagnose(error)
             return ConnectionTest(ok: false, message: d.title, diagnosis: d)
@@ -1317,8 +1315,8 @@ final class AppModel: ObservableObject {
     func fetchModels() async -> Result<[ModelInfo], ConnectionDiagnosis> {
         do {
             let ids = try await makeProvider().listModelInfo()
-            return ids.isEmpty ? .failure(ConnectionDiagnosis(title: "没有获取到模型", detail: "模型列表为空",
-                                                              suggestions: ["手动填写模型名，或到服务商文档查看可用模型。"])) : .success(ids)
+            return ids.isEmpty ? .failure(ConnectionDiagnosis(title: String(localized: "没有获取到模型"), detail: String(localized: "模型列表为空"),
+                                                              suggestions: [String(localized: "手动填写模型名，或到服务商文档查看可用模型。")])) : .success(ids)
         } catch { return .failure(diagnose(error)) }
     }
 
@@ -1338,7 +1336,7 @@ final class AppModel: ObservableObject {
         panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do { glossary.merge(try Glossary.importJSON(Data(contentsOf: url))); saveGlossary() }
-        catch { errorMessage = "词库导入失败：\(error.localizedDescription)" }
+        catch { errorMessage = String(localized: "词库导入失败：\(error.localizedDescription)") }
     }
 }
 

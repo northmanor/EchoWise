@@ -17,11 +17,15 @@ extension AppModel {
     }
 
     /// Re-measure every meeting's files off the main thread (toolbar total and the 清除历史 dashboard).
-    func refreshStorage() {
+    /// Until 设置 → 清除历史 is opened (`includeProjects`), only EchoWise's own data folder is measured, so launching
+    /// never reaches into project folders elsewhere (OneDrive, external disks…) and triggers no access prompts.
+    func refreshStorage(includeProjects: Bool = false) {
+        if includeProjects { storageIncludesProjects = true }
+        let full = storageIncludesProjects
         let ms = meetings
         storageTask?.cancel()
         storageTask = Task { [weak self] in
-            let usage = (try? await offMain { Dictionary(uniqueKeysWithValues: ms.map { ($0.id, Cleanup.usage($0)) }) }) ?? [:]
+            let usage = (try? await offMain { Dictionary(uniqueKeysWithValues: ms.map { ($0.id, Cleanup.usage($0, includeOutput: full)) }) }) ?? [:]
             guard let self, !Task.isCancelled else { return }
             self.usage = usage
         }
@@ -32,10 +36,10 @@ extension AppModel {
 
     /// Why this meeting cannot be cleaned up right now, or nil.
     func cleanupBlocker(_ m: Meeting) -> String? {
-        if m.id == recordingID { return "正在录音" }
-        if busy[m.id] != nil || runs[m.id] != nil { return "有步骤正在运行" }
-        if pendingSuspects?.meetingID == m.id { return "纠错确认中" }
-        if pendingReview?.meetingID == m.id { return "复核纠错中" }
+        if m.id == recordingID { return String(localized: "正在录音") }
+        if busy[m.id] != nil || runs[m.id] != nil { return String(localized: "有步骤正在运行") }
+        if pendingSuspects?.meetingID == m.id { return String(localized: "纠错确认中") }
+        if pendingReview?.meetingID == m.id { return String(localized: "复核纠错中") }
         return nil
     }
 
@@ -61,8 +65,8 @@ extension AppModel {
                         return (f, c)
                     }
                     var copy = cleaned
-                    let note = mode == .audio ? "提示：录音文件已在「清除历史」中删除（已移到废纸篓），不能再重新转录。"
-                        : "提示：录音和原始稿、纠错稿已在「清除历史」中删除（已移到废纸篓），纪要保留。"
+                    let note = mode == .audio ? String(localized: "提示：录音文件已在「清除历史」中删除（已移到废纸篓），不能再重新转录。")
+                        : String(localized: "提示：录音和原始稿、纠错稿已在「清除历史」中删除（已移到废纸篓），纪要保留。")
                     copy.error = note
                     update(copy)
                     usage[id] = Cleanup.usage(copy)
@@ -74,7 +78,7 @@ extension AppModel {
             }
         }
         if let sel = selection, !meetings.contains(where: { $0.id == sel }) { selection = visibleMeetings.first?.id }
-        refreshStorage()
+        refreshStorage(includeProjects: true)
         return r
     }
 }

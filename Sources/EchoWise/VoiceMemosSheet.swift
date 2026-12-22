@@ -84,7 +84,7 @@ struct VoiceMemosSheet: View {
         }
     }
 
-    private func step(_ n: Int, _ s: String) -> some View {
+    private func step(_ n: Int, _ s: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Text("\(n)").font(.caption.bold()).foregroundStyle(.white).frame(width: 18, height: 18).background(Circle().fill(Color.orange))
             Text(s).fixedSize(horizontal: false, vertical: true)
@@ -153,8 +153,8 @@ struct VoiceMemosSheet: View {
         p.canChooseDirectories = false
         p.allowedContentTypes = [.audio]
         p.directoryURL = VoiceMemos.recordingsDir
-        p.prompt = "导入"
-        p.message = "选择语音备忘录的录音（文件名为「日期 时间.m4a」）"
+        p.prompt = String(localized: "导入")
+        p.message = String(localized: "选择语音备忘录的录音（文件名为「日期 时间.m4a」）")
         guard p.runModal() == .OK, !p.urls.isEmpty else { return }
         let urls = p.urls
         dismiss()

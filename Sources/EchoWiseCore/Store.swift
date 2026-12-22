@@ -37,7 +37,7 @@ public enum AppPaths {
 public enum PipelineStep: String, CaseIterable, Codable, Sendable {
     case transcribe, correct, notes
     public var title: String {
-        switch self { case .transcribe: return "转录"; case .correct: return "纠错"; case .notes: return "生成纪要" }
+        switch self { case .transcribe: return String(localized: "转录"); case .correct: return String(localized: "纠错"); case .notes: return String(localized: "生成纪要") }
     }
 }
 
@@ -49,13 +49,13 @@ public enum MeetingStatus: String, Codable, Sendable {
     /// User-facing lifecycle label: 录音中 / 录音暂停 / 待转录 / 待纠错 / 待总结 / 已总结.
     public var label: String {
         switch self {
-        case .recording: return "录音中"
-        case .paused: return "录音暂停"
-        case .recorded, .transcribing: return "待转录"
-        case .transcribed, .reviewing: return "待纠错"
-        case .corrected: return "待总结"
-        case .done: return "已总结"
-        case .failed: return "失败"
+        case .recording: return String(localized: "录音中")
+        case .paused: return String(localized: "录音暂停")
+        case .recorded, .transcribing: return String(localized: "待转录")
+        case .transcribed, .reviewing: return String(localized: "待纠错")
+        case .corrected: return String(localized: "待总结")
+        case .done: return String(localized: "已总结")
+        case .failed: return String(localized: "失败")
         }
     }
 }
@@ -106,7 +106,7 @@ public struct Meeting: Codable, Identifiable, Hashable, Sendable {
     /// Invitees of the Teams meeting this recording was started for (display names, from the calendar invite).
     /// Used as the authoritative spelling of people's names in transcription, correction and notes.
     public var attendees: [String]?
-    /// 参会的主要部门 (one, picked from the list in 设置 → 纪要默认 → 参会部门), for filtering meetings.
+    /// The meeting's 标签 (one, picked from 设置 → 纪要默认 → 标签列表; formerly 参会部门), for filtering meetings.
     public var department: String?
     /// Tag ids (see `MeetingTag`), in the order they were added.
     public var tags: [String]?
@@ -239,7 +239,7 @@ public struct Meeting: Codable, Identifiable, Hashable, Sendable {
     /// Write a user-facing file into the project output folder.
     @discardableResult
     public func publish(_ text: String, as name: String) throws -> URL {
-        guard let dir = outputDir else { throw PipelineError.missingConfig("该会议没有绑定项目文件夹") }
+        guard let dir = outputDir else { throw PipelineError.missingConfig(String(localized: "该会议没有绑定项目文件夹")) }
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let u = dir.appendingPathComponent(name)
         try text.write(to: u, atomically: true, encoding: .utf8)
@@ -301,9 +301,9 @@ public final class MeetingStore: @unchecked Sendable {
         case noProject, sameProject, missingFolder
         public var errorDescription: String? {
             switch self {
-            case .noProject: return "这场会议还没有所属项目，不能复制或移动"
-            case .sameProject: return "目标就是这场会议当前所在的项目"
-            case .missingFolder: return "目标项目文件夹不存在（可能已被移动或删除）"
+            case .noProject: return String(localized: "这场会议还没有所属项目，不能复制或移动")
+            case .sameProject: return String(localized: "目标就是这场会议当前所在的项目")
+            case .missingFolder: return String(localized: "目标项目文件夹不存在（可能已被移动或删除）")
             }
         }
     }

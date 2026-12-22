@@ -12,7 +12,7 @@ struct NewProjectSheet: View {
     @State private var error: String?
 
     private var target: URL? {
-        parent.map { ProjectSetup.target(name: name.isEmpty ? "项目名称" : name, parent: $0, subfolder: subfolder) }
+        parent.map { ProjectSetup.target(name: name.isEmpty ? String(localized: "项目名称") : name, parent: $0, subfolder: subfolder) }
     }
 
     var body: some View {
@@ -25,7 +25,7 @@ struct NewProjectSheet: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("本地文件夹").font(.headline)
                 HStack {
-                    Text(parent?.path ?? "还没有选择").lineLimit(1).truncationMode(.middle)
+                    Text(parent?.path ?? String(localized: "还没有选择")).lineLimit(1).truncationMode(.middle)
                         .foregroundStyle(parent == nil ? .secondary : .primary)
                     Spacer()
                     Button("选择文件夹…") { choose() }
@@ -49,7 +49,7 @@ struct NewProjectSheet: View {
 
     private func choose() {
         let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true
-        p.prompt = "选择"
+        p.prompt = String(localized: "选择")
         if p.runModal() == .OK, let u = p.url { parent = u; error = nil }
     }
 
@@ -67,7 +67,7 @@ struct MoveConfirmation: ViewModifier {
 
     private var title: String {
         guard let r = model.moveRequest else { return "" }
-        return "把「\(r.meeting.title)」移动到「\(model.projectName(r.project))」？"
+        return String(localized: "把「\(r.meeting.title)」移动到「\(model.projectName(r.project))」？")
     }
     private var shown: Binding<Bool> {
         Binding(get: { model.moveRequest != nil }, set: { if !$0 { model.moveRequest = nil } })

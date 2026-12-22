@@ -23,7 +23,7 @@ struct CleanupSettingsView: View {
 
     private var groups: [Group] {
         Dictionary(grouping: inRange) { $0.projectPath ?? "" }
-            .map { Group(id: $0.key, name: $0.key.isEmpty ? "未归属项目" : model.projectName($0.key), meetings: $0.value) }
+            .map { Group(id: $0.key, name: $0.key.isEmpty ? String(localized: "未归属项目") : model.projectName($0.key), meetings: $0.value) }
             .sorted { ($0.meetings.first?.date ?? .distantPast) > ($1.meetings.first?.date ?? .distantPast) }
     }
 
@@ -40,7 +40,7 @@ struct CleanupSettingsView: View {
             actionBar
         }
         .frame(minWidth: 760, minHeight: 640)
-        .onAppear { model.refreshStorage(); expanded = Set(groups.map(\.id)) }
+        .onAppear { model.refreshStorage(includeProjects: true); expanded = Set(groups.map(\.id)) }
         .onChange(of: allDates) { _, _ in prune() }
         .onChange(of: from) { _, _ in prune() }
         .onChange(of: to) { _, _ in prune() }
@@ -64,14 +64,14 @@ struct CleanupSettingsView: View {
         let dates = all.map(\.date)
         let span = dates.min().map { a in "\(Self.day.string(from: a)) — \(Self.day.string(from: dates.max() ?? a))" } ?? "—"
         let byProject = Dictionary(grouping: all) { $0.projectPath ?? "" }
-            .map { (name: $0.key.isEmpty ? "未归属项目" : model.projectName($0.key), count: $0.value.count, bytes: use($0.value).total) }
+            .map { (name: $0.key.isEmpty ? String(localized: "未归属项目") : model.projectName($0.key), count: $0.value.count, bytes: use($0.value).total) }
             .sorted { $0.bytes > $1.bytes }.prefix(3)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                card("会议总数", "\(all.count) 场", archived > 0 ? "其中已归档 \(archived) 场" : "含手动和自动录音、导入")
-                card("占用空间", formatBytes(total.total), "录音 \(formatBytes(total.audio)) · 文字 \(formatBytes(total.text))")
-                card("时间跨度", span, "最早 — 最近一场会议")
-                card("可释放的录音", formatBytes(reclaim), "\(notedWithAudio.count) 场已生成纪要但仍保留录音")
+                card("会议总数", String(localized: "\(all.count) 场"), archived > 0 ? String(localized: "其中已归档 \(archived) 场") : String(localized: "含手动和自动录音、导入"))
+                card("占用空间", formatBytes(total.total), String(localized: "录音 \(formatBytes(total.audio)) · 文字 \(formatBytes(total.text))"))
+                card("时间跨度", span, String(localized: "最早 — 最近一场会议"))
+                card("可释放的录音", formatBytes(reclaim), String(localized: "\(notedWithAudio.count) 场已生成纪要但仍保留录音"))
             }
             if !byProject.isEmpty {
                 HStack(spacing: 14) {
@@ -84,7 +84,7 @@ struct CleanupSettingsView: View {
         }
     }
 
-    private func card(_ title: String, _ value: String, _ note: String) -> some View {
+    private func card(_ title: LocalizedStringKey, _ value: String, _ note: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title).font(.caption).foregroundStyle(.secondary)
             Text(value).font(.title3.weight(.semibold).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7)
@@ -215,7 +215,7 @@ struct CleanupSettingsView: View {
             Picker("删除内容", selection: $mode) {
                 ForEach(CleanupMode.allCases) { Text($0.title).tag($0) }
             }.pickerStyle(.radioGroup).horizontalRadioGroupLayout()
-            Text(mode.detail + "所有文件都移到废纸篓，清空废纸篓后才会真正释放空间。")
+            Text(mode.detail + String(localized: "所有文件都移到废纸篓，清空废纸篓后才会真正释放空间。"))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
@@ -238,7 +238,7 @@ struct CleanupSettingsView: View {
     }
 
     private var confirmMessage: String {
-        "将对 \(chosen.count) 场会议执行「\(mode.title)」，约 \(formatBytes(estimate))。\n\(mode.detail)\n文件会移到废纸篓。"
+        String(localized: "将对 \(chosen.count) 场会议执行「\(mode.title)」，约 \(formatBytes(estimate))。\n\(mode.detail)\n文件会移到废纸篓。")
     }
 
     private func run() {
@@ -254,15 +254,15 @@ struct CleanupSettingsView: View {
 
     private var resultTitle: String {
         guard let r = result else { return "" }
-        return r.failed.isEmpty && r.skipped.isEmpty ? "清除完成" : r.done.isEmpty ? "没有完成清除" : "部分完成"
+        return r.failed.isEmpty && r.skipped.isEmpty ? String(localized: "清除完成") : r.done.isEmpty ? String(localized: "没有完成清除") : String(localized: "部分完成")
     }
 
     private var resultMessage: String {
         guard let r = result else { return "" }
-        var s = "「\(r.mode.title)」：成功 \(r.done.count) 场，移到废纸篓 \(formatBytes(r.freed))。"
-        if !r.skipped.isEmpty { s += "\n\n跳过 \(r.skipped.count) 场：\n" + r.skipped.joined(separator: "\n") }
-        if !r.failed.isEmpty { s += "\n\n失败 \(r.failed.count) 场：\n" + r.failed.joined(separator: "\n") }
-        if r.freed > 0 { s += "\n\n清空废纸篓后才会真正释放空间；在清空之前，可以从废纸篓把文件放回原处。" }
+        var s = String(localized: "「\(r.mode.title)」：成功 \(r.done.count) 场，移到废纸篓 \(formatBytes(r.freed))。")
+        if !r.skipped.isEmpty { s += "\n\n" + String(localized: "跳过 \(r.skipped.count) 场：") + "\n" + r.skipped.joined(separator: "\n") }
+        if !r.failed.isEmpty { s += "\n\n" + String(localized: "失败 \(r.failed.count) 场：") + "\n" + r.failed.joined(separator: "\n") }
+        if r.freed > 0 { s += "\n\n" + String(localized: "清空废纸篓后才会真正释放空间；在清空之前，可以从废纸篓把文件放回原处。") }
         return s
     }
 

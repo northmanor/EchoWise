@@ -35,10 +35,10 @@ extension AppModel {
     /// 「从日历读取参会人」 for a meeting recorded before this existed (or recorded by hand).
     func fillAttendeesFromCalendar(_ m: Meeting) {
         guard CalendarReader.authorized else {
-            errorMessage = "EchoWise 现在读不到日历：设置 →「录音与自动模式」里点「允许读取日历」。"; return
+            errorMessage = String(localized: "EchoWise 现在读不到日历：设置 →「录音与自动模式」里点「允许读取日历」。"); return
         }
         guard let c = calendarMatch(for: m) else {
-            errorMessage = "日历里没有找到和这场录音同一时间、带参会人名单的会议。"; return
+            errorMessage = String(localized: "日历里没有找到和这场录音同一时间、带参会人名单的会议。"); return
         }
         edit(m.id) { $0.attendees = c.attendees }
     }
@@ -132,7 +132,7 @@ extension AppModel {
             do {
                 try await self.saveNote(m, k, markdown: md); self.noteSavedAt = Date()
             }
-            catch { self.errorMessage = "纪要没能保存：\(error.localizedDescription)" }
+            catch { self.errorMessage = String(localized: "纪要没能保存：\(error.localizedDescription)") }
         }
     }
 
@@ -182,14 +182,14 @@ extension AppModel {
     /// 撤销 a Q&A change: put the note back as it was before that answer.
     func undoQAChange(_ m: Meeting, item: QAItem, change: QANoteChange) {
         let u = m.folder.appendingPathComponent(change.backup)
-        guard !change.backup.isEmpty, let old = readTextLossy(u) else { errorMessage = "找不到修改前的备份，无法撤销。"; return }
+        guard !change.backup.isEmpty, let old = readTextLossy(u) else { errorMessage = String(localized: "找不到修改前的备份，无法撤销。"); return }
         Task {
             do {
                 try await saveNote(m, change.kind, markdown: old)
                 setQAChanges(m, item.id) { cs in
                     for i in cs.indices where cs[i].kind == change.kind && cs[i].backup == change.backup { cs[i].undone = true }
                 }
-            } catch { errorMessage = "撤销失败：\(error.localizedDescription)" }
+            } catch { errorMessage = String(localized: "撤销失败：\(error.localizedDescription)") }
         }
     }
 

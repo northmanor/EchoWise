@@ -11,12 +11,12 @@ public enum PipelineError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .notConnected(let s): return "模型服务未连接：\(s)"
-        case .network(_, let h, let m): return "模型服务未连接：\(h)（\(m)）"
-        case .http(let c, let s): return "模型服务返回错误 \(c)：\(s)"
-        case .badModelOutput(let s): return "模型输出无法解析：\(s)"
-        case .transcription(let s): return "转录失败：\(s)"
-        case .missingConfig(let s): return "缺少配置：\(s)"
+        case .notConnected(let s): return String(localized: "模型服务未连接：\(s)")
+        case .network(_, let h, let m): return String(localized: "模型服务未连接：\(h)（\(m)）")
+        case .http(let c, let s): return String(localized: "模型服务返回错误 \(c)：\(s)")
+        case .badModelOutput(let s): return String(localized: "模型输出无法解析：\(s)")
+        case .transcription(let s): return String(localized: "转录失败：\(s)")
+        case .missingConfig(let s): return String(localized: "缺少配置：\(s)")
         }
     }
 }
@@ -96,7 +96,7 @@ public struct OpenAICompatibleProvider: LLMProvider {
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(code) else { throw PipelineError.http(code, String(decoding: data.prefix(400), as: UTF8.self)) }
         struct List: Decodable { var data: [ModelInfo] }
-        guard let l = try? JSONDecoder().decode(List.self, from: data) else { throw PipelineError.badModelOutput("模型列表格式无法识别") }
+        guard let l = try? JSONDecoder().decode(List.self, from: data) else { throw PipelineError.badModelOutput(String(localized: "模型列表格式无法识别")) }
         return l.data.sorted { $0.id < $1.id }.filter { ModelInfo.isChatModel($0.id) }
     }
 
@@ -115,7 +115,7 @@ public struct OpenAICompatibleProvider: LLMProvider {
             // Hit the service's output limit: ask the model to go on from where it stopped instead of failing.
             // A half note is never saved as the note.
             guard rounds < maxContinuations else {
-                throw PipelineError.badModelOutput("模型输出达到服务的长度上限被截断（已自动续写 \(rounds) 次，共 \(acc.count) 字仍未写完）")
+                throw PipelineError.badModelOutput(String(localized: "模型输出达到服务的长度上限被截断（已自动续写 \(rounds) 次，共 \(acc.count) 字仍未写完）"))
             }
             rounds += 1
             msgs = messages + [ChatMessage(role: "assistant", content: acc), ChatMessage(role: "user", content: Self.continuePrompt)]
@@ -172,12 +172,12 @@ public struct OpenAICompatibleProvider: LLMProvider {
             throw PipelineError.http(code, String(decoding: data.prefix(400), as: UTF8.self))
         }
         guard let r = try? JSONDecoder().decode(Response.self, from: data) else {
-            throw PipelineError.badModelOutput("返回的不是 OpenAI 兼容格式：\(String(decoding: data.prefix(160), as: UTF8.self))")
+            throw PipelineError.badModelOutput(String(localized: "返回的不是 OpenAI 兼容格式：\(String(decoding: data.prefix(160), as: UTF8.self))"))
         }
         let finish = r.choices.first?.finish_reason
         let text = r.choices.first?.message.content ?? ""
         Self.logCall(host: destination, model: model, finish: finish, usage: r.usage, chars: text.count, secs: Date().timeIntervalSince(started))
-        guard !text.isEmpty else { throw PipelineError.badModelOutput("空回复") }
+        guard !text.isEmpty else { throw PipelineError.badModelOutput(String(localized: "空回复")) }
         return Part(text: text, truncated: finish == "length")
     }
 }
@@ -218,23 +218,23 @@ public struct ProviderPreset: Identifiable, Hashable, Sendable {
 
     public var isCustom: Bool { CustomProvider.isCustomID(id) }
     public var isLocal: Bool { baseURL.hasPrefix("http://127.0.0.1") || baseURL.hasPrefix("http://localhost") }
-    public var badge: String { isCustom ? "自定义" : (isLocal ? "本机" : "云端") }
+    public var badge: String { isCustom ? String(localized: "自定义") : (isLocal ? String(localized: "本机") : String(localized: "云端")) }
     /// One-line pitch on the onboarding chooser.
     public var summary: String {
         switch id {
-        case "ollama": return "完全离线，内容不出本机。需要安装 Ollama 并下载模型；纪要质量取决于本机模型大小。"
-        case "deepseek": return "云端服务，中文效果好、价格低。需要 DeepSeek API Key；会议文字会发送到 DeepSeek。"
-        case "openai": return "云端服务。需要 OpenAI API Key；会议文字会发送到 OpenAI。"
-        default: return "任意兼容 OpenAI 接口的服务，例如企业自建网关、通义千问、Kimi、智谱、OpenRouter、LM Studio。可以起名，添加多个。"
+        case "ollama": return String(localized: "完全离线，内容不出本机。需要安装 Ollama 并下载模型；纪要质量取决于本机模型大小。")
+        case "deepseek": return String(localized: "云端服务，中文效果好、价格低。需要 DeepSeek API Key；会议文字会发送到 DeepSeek。")
+        case "openai": return String(localized: "云端服务。需要 OpenAI API Key；会议文字会发送到 OpenAI。")
+        default: return String(localized: "任意兼容 OpenAI 接口的服务，例如企业自建网关、通义千问、Kimi、智谱、OpenRouter、LM Studio。可以起名，添加多个。")
         }
     }
     public static let builtins: [ProviderPreset] = [
         .init(id: "ollama", name: "Ollama（本机）", baseURL: "http://127.0.0.1:11434/v1", defaultModel: "qwen2.5:7b",
-              needsKey: false, note: "完全离线；需自行安装 Ollama 并拉取模型"),
+              needsKey: false, note: String(localized: "完全离线；需自行安装 Ollama 并拉取模型")),
         .init(id: "deepseek", name: "DeepSeek", baseURL: "https://api.deepseek.com/v1", defaultModel: "deepseek-flash",
-              needsKey: true, note: "云端服务：会议内容将发送至 DeepSeek，请自行判断是否符合所在组织的数据政策"),
+              needsKey: true, note: String(localized: "云端服务：会议内容将发送至 DeepSeek，请自行判断是否符合所在组织的数据政策")),
         .init(id: "openai", name: "OpenAI", baseURL: "https://api.openai.com/v1", defaultModel: "gpt-4.1-mini",
-              needsKey: true, note: "云端服务"),
+              needsKey: true, note: String(localized: "云端服务")),
     ]
     /// Kept for callers that only need the built-in list.
     public static var all: [ProviderPreset] { builtins }
@@ -254,7 +254,7 @@ public struct CustomProvider: Codable, Identifiable, Hashable, Sendable {
     public static func isCustomID(_ id: String) -> Bool { id == "custom" || id.hasPrefix("custom-") }
     public var preset: ProviderPreset {
         ProviderPreset(id: id, name: name.isEmpty ? "自定义服务" : name, baseURL: baseURL, defaultModel: model, needsKey: true,
-                       note: "自定义（OpenAI 兼容）：任何兼容 /v1/chat/completions 的服务；本机服务不需要 Key 时可留空")
+                       note: String(localized: "自定义（OpenAI 兼容）：任何兼容 /v1/chat/completions 的服务；本机服务不需要 Key 时可留空"))
     }
     /// The first free 「自定义服务 N」 name.
     public static func suggestedName(existing: [CustomProvider]) -> String {

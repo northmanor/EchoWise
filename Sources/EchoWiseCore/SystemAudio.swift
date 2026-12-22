@@ -112,26 +112,26 @@ public final class SystemAudioCapture: @unchecked Sendable {
     }
 
     public func start(to url: URL) throws {
-        guard #available(macOS 14.2, *) else { throw PipelineError.transcription("录制电脑声音需要 macOS 14.2 或更新版本") }
+        guard #available(macOS 14.2, *) else { throw PipelineError.transcription(String(localized: "录制电脑声音需要 macOS 14.2 或更新版本")) }
         func check(_ s: OSStatus, _ what: String) throws {
-            if s != noErr { throw PipelineError.transcription("无法录制电脑播放的声音（\(what)，错误 \(s)）") }
+            if s != noErr { throw PipelineError.transcription(String(localized: "无法录制电脑播放的声音（\(what)，错误 \(s)）")) }
         }
         let desc = CATapDescription(stereoGlobalTapButExcludeProcesses: Self.ownAudioObjects())
         desc.uuid = UUID()
         desc.name = "EchoWise"
         desc.isPrivate = true
         var tap = AudioObjectID(kAudioObjectUnknown)
-        try check(AudioHardwareCreateProcessTap(desc, &tap), "创建音频接入")
+        try check(AudioHardwareCreateProcessTap(desc, &tap), String(localized: "创建音频接入"))
         tapID = tap
         do {
             guard var asbd = readValue(tap, kAudioTapPropertyFormat, AudioStreamBasicDescription()),
                   let format = AVAudioFormat(streamDescription: &asbd) else {
-                throw PipelineError.transcription("无法读取电脑声音的格式")
+                throw PipelineError.transcription(String(localized: "无法读取电脑声音的格式"))
             }
             guard let outDevice = readValue(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultSystemOutputDevice,
                                             AudioObjectID(kAudioObjectUnknown)),
                   let outUID = readString(outDevice, kAudioDevicePropertyDeviceUID) else {
-                throw PipelineError.transcription("找不到当前的声音输出设备")
+                throw PipelineError.transcription(String(localized: "找不到当前的声音输出设备"))
             }
             let dict: [String: Any] = [
                 kAudioAggregateDeviceNameKey: "EchoWise 电脑声音",
@@ -144,7 +144,7 @@ public final class SystemAudioCapture: @unchecked Sendable {
                 kAudioAggregateDeviceTapListKey: [[kAudioSubTapDriftCompensationKey: true, kAudioSubTapUIDKey: desc.uuid.uuidString]],
             ]
             var agg = AudioObjectID(kAudioObjectUnknown)
-            try check(AudioHardwareCreateAggregateDevice(dict as CFDictionary, &agg), "创建聚合设备")
+            try check(AudioHardwareCreateAggregateDevice(dict as CFDictionary, &agg), String(localized: "创建聚合设备"))
             aggregateID = agg
             let settings: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: format.sampleRate,
                                            AVNumberOfChannelsKey: format.channelCount, AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue]
@@ -156,9 +156,9 @@ public final class SystemAudioCapture: @unchecked Sendable {
                       let buf = AVAudioPCMBuffer(pcmFormat: format, bufferListNoCopy: input, deallocator: nil) else { return }
                 try? file.write(from: buf)
                 self.framesWritten += Int64(buf.frameLength)
-            }, "注册录制回调")
+            }, String(localized: "注册录制回调"))
             procID = proc
-            try check(AudioDeviceStart(agg, proc), "开始录制")
+            try check(AudioDeviceStart(agg, proc), String(localized: "开始录制"))
         } catch {
             stop()
             throw error
@@ -232,7 +232,7 @@ public enum AudioMixer {
                     for i in 0..<Int(buf.frameLength) { ch[i] = max(-1, min(1, ch[i])) }
                 }
                 try writer.write(from: buf)
-            case .error: throw PipelineError.transcription("合成录音失败")
+            case .error: throw PipelineError.transcription(String(localized: "合成录音失败"))
             default: continue
             }
         }

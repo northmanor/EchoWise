@@ -34,7 +34,7 @@ extension AppModel {
         Task {
             do {
                 let p = try economyProvider(for: m.id)   // translation: the service's low-cost model
-                guard await ensureConsent(p) else { translating[key] = nil; translationErrors[key] = "你取消了发送到外部服务。"; return }
+                guard await ensureConsent(p) else { translating[key] = nil; translationErrors[key] = String(localized: "你取消了发送到外部服务。"); return }
                 let cur = meetings.first { $0.id == m.id } ?? m
                 let body = try await NotesPipeline(provider: p).translate(original, to: lang)
                 let line = provenanceLine(for: cur, modelOverride: p.model)

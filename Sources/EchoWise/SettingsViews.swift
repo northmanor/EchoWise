@@ -53,7 +53,6 @@ struct ProviderSettingsView: View {
             if let p = preset { Text(p.note).font(.callout).foregroundStyle(.secondary) }
             if let p = preset, p.isCustom { CustomProviderNameField(id: p.id) }
             TextField("服务地址（Base URL）", text: $model.provider.baseURL)
-            AccountTypePicker()
             ModelNameField(saveKey: { model.apiKey = key })
             SecureField("API Key", text: $key)
                 .onSubmit { model.apiKey = key }
@@ -96,10 +95,10 @@ struct TranscriptionSettingsView: View {
             Section("转录引擎") {
                 let t = model.transcriber
                 LabeledContent("whisper.cpp", value: t.isInstalled
-                               ? (t.isBundled ? "内置 \(t.bundledVersion ?? "")" : "Homebrew：\(t.binary.path)")
-                               : "缺失，请重新安装 EchoWise")
+                               ? (t.isBundled ? String(localized: "内置 \(t.bundledVersion ?? "")") : String(localized: "Homebrew：\(t.binary.path)"))
+                               : String(localized: "缺失，请重新安装 EchoWise"))
                 LabeledContent("当前空闲内存", value: String(format: "%.1f GB", SystemMemory.availableGB()))
-                LabeledContent("将使用的模型", value: { _ = model.modelsRevision; return t.pickModel()?.0.rawValue ?? "还没有模型" }())
+                LabeledContent("将使用的模型", value: { _ = model.modelsRevision; return t.pickModel()?.0.rawValue ?? String(localized: "还没有模型") }())
             }
             ModelDownloadSection()
             Text("转录全程在本机完成，录音和文字不会离开这台 Mac。").font(.caption).foregroundStyle(.secondary)
@@ -137,7 +136,7 @@ struct ModelDownloadSection: View {
                 Text(m.displayName).font(.headline)
                 Spacer()
                 if let s = model.downloads[m] {
-                    Text(s.phase == "校验中" ? "校验中…" : String(format: "%.0f%%（%.2f GB）", s.fraction * 100, Double(s.bytes) / 1e9))
+                    Text(s.phase == "校验中" ? String(localized: "校验中…") : String(format: String(localized: "%.0f%%（%.2f GB）"), s.fraction * 100, Double(s.bytes) / 1e9))
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     Button("取消") { model.cancelDownload(m) }
                 } else if let u = installedURL(m) {
@@ -183,7 +182,7 @@ struct GlossaryView: View {
             if !(model.glossary.candidates ?? []).isEmpty { CandidatesBox() }
             Table(rows) {
                 TableColumn("正确写法") { Text($0.canonical) }
-                TableColumn("会被替换的写法") { Text($0.decision == .keep ? "（保持原样，不再询问）" : $0.variants.joined(separator: "、")) }
+                TableColumn("会被替换的写法") { Text($0.decision == .keep ? String(localized: "（保持原样，不再询问）") : $0.variants.joined(separator: "、")) }
                 TableColumn("词库") { Text($0.pack) }.width(80)
                 TableColumn("来源") { Text($0.source ?? "—").foregroundStyle(.secondary) }.width(90)
                 TableColumn("次数") { Text("\($0.hits)") }.width(40)
@@ -208,13 +207,13 @@ struct GlossaryView: View {
         }
         let fixes = avg(recent) { $0.glossaryFixes }
         let need = avg(recent) { max(0, $0.found - $0.autoApplied) }
-        var s = String(format: "最近 %d 场会议：词库平均每场直接改正 %.1f 处，平均每场需要人工确认 %.1f 处", recent.count, fixes, need)
+        var s = String(format: String(localized: "最近 %d 场会议：词库平均每场直接改正 %.1f 处，平均每场需要人工确认 %.1f 处"), recent.count, fixes, need)
         let earlier = Array(all.dropLast(5).suffix(5))
         if !earlier.isEmpty {
-            s += String(format: "（之前 %d 场：%.1f 处）", earlier.count,
+            s += String(format: String(localized: "（之前 %d 场：%.1f 处）"), earlier.count,
                         avg(earlier) { max(0, $0.found - $0.autoApplied) })
         }
-        return s + "。"
+        return s + String(localized: "。")
     }
 }
 
@@ -274,10 +273,10 @@ struct HistoryView: View {
 
     func label(_ r: DecisionRecord) -> String {
         switch r.option {
-        case .suggestion: return "→ \(r.chosen ?? "")（AI 建议）"
-        case .custom: return "→ \(r.chosen ?? "")（自定义）"
-        case .keep: return "保持原样"
-        case .skip: return "本次跳过"
+        case .suggestion: return String(localized: "→ \(r.chosen ?? "")（AI 建议）")
+        case .custom: return String(localized: "→ \(r.chosen ?? "")（自定义）")
+        case .keep: return String(localized: "保持原样")
+        case .skip: return String(localized: "本次跳过")
         }
     }
 }
@@ -285,12 +284,16 @@ struct HistoryView: View {
 /// Bundled CHANGELOG.md (newest first), rendered with the app's Markdown view.
 struct ChangelogView: View {
     static var text: String {
-        Bundle.main.url(forResource: "CHANGELOG", withExtension: "md").flatMap { readTextLossy($0) }
-            ?? "# 版本历史\n\n当前版本 \(AppModel.appVersion)。（开发运行时未找到版本历史文件）"
+        (AppLanguage.isEnglishUI ? Bundle.main.url(forResource: "CHANGELOG.en", withExtension: "md") : nil)
+            .flatMap { readTextLossy($0) }
+            ?? Bundle.main.url(forResource: "CHANGELOG", withExtension: "md").flatMap { readTextLossy($0) }
+            ?? String(localized: "# 版本历史\n\n当前版本 \(AppModel.appVersion)。（开发运行时未找到版本历史文件）")
     }
     var body: some View {
         ScrollView {
-            MarkdownView(text: Self.text).padding(24).frame(maxWidth: 760, alignment: .leading)
+            // Drop the GitHub language-switch line ("English | 中文"): its links point at repo files.
+            MarkdownView(text: Self.text.split(separator: "\n", omittingEmptySubsequences: false)
+                .filter { !$0.contains("(CHANGELOG") }.joined(separator: "\n")).padding(24).frame(maxWidth: 760, alignment: .leading)
         }
     }
 }
@@ -329,7 +332,7 @@ struct NoteDefaultsView: View {
                 ForEach(NoteKind.allCases) { k in
                     Toggle(isOn: Binding(get: { kinds.contains(k) }, set: { set(k, $0) })) {
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(k.rawValue)
+                            Text(NSLocalizedString(k.rawValue, comment: ""))   // rawValue is a stored/file value; localize at display
                             Text(hint(k)).font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -350,7 +353,7 @@ struct NoteDefaultsView: View {
             Section("人名识别") {
                 TextField("我的名字", text: $selfName)
                 TextField("录音里常被识别成的写法（逗号分开）", text: $selfAliases)
-                Text("纠错和生成纪要时，录音里的这些写法都按「\(selfName.isEmpty ? "你" : selfName)」本人处理。自动录制的 Teams 会议还会读取邀请里的参会人名单，人名按名单写法统一；手动录的会议可在详情页点「从日历读取参会人」。如果名单里确实有一位同名或发音相近的同事，会提示大模型结合上下文判断。")
+                Text("纠错和生成纪要时，录音里的这些写法都按「\(selfName.isEmpty ? String(localized: "你") : selfName)」本人处理。自动录制的 Teams 会议还会读取邀请里的参会人名单，人名按名单写法统一；手动录的会议可在详情页点「从日历读取参会人」。如果名单里确实有一位同名或发音相近的同事，会提示大模型结合上下文判断。")
                     .font(.caption).foregroundStyle(.secondary)
             }
             afterNotesSection(auto: true, title: "生成纪要后自动删除 · 自动模式录的会议")
@@ -380,23 +383,22 @@ struct NoteDefaultsView: View {
     }
 
     /// Four separate switches; all off by default. Files go to the Trash.
-    @ViewBuilder private func afterNotesSection(auto: Bool, title: String) -> some View {
+    @ViewBuilder private func afterNotesSection(auto: Bool, title: LocalizedStringKey) -> some View {
         let o = model.afterNotesDeletion(auto: auto)
         Section(title) {
-            ForEach([(\AfterNotesDeletion.audio, "录音文件"), (\.raw, "原始稿"), (\.corrected, "纠错稿"), (\.restored, "纠错还原稿")], id: \.1) { kp, name in
+            ForEach([(\AfterNotesDeletion.audio, String(localized: "录音文件")), (\.raw, String(localized: "原始稿")), (\.corrected, String(localized: "纠错稿")), (\.restored, String(localized: "纠错还原稿"))], id: \.1) { kp, name in
                 Toggle(name, isOn: Binding(get: { o[keyPath: kp] }, set: { v in var n = o; n[keyPath: kp] = v; model.setAfterNotesDeletion(n, auto: auto) }))
             }
-            Text("默认都不删除。打开后，这类会议每次生成纪要成功（有完整版或精要）时，就把勾选的文件移到废纸篓，需要时可以从废纸篓恢复。纪要完整版、精要、译文和聊天记录不会删除。"
-                 + "删除录音后不能再重新转录；删除纠错稿后不能再重新生成纪要。")
+            Text("默认都不删除。打开后，这类会议每次生成纪要成功（有完整版或精要）时，就把勾选的文件移到废纸篓，需要时可以从废纸篓恢复。纪要完整版、精要、译文和聊天记录不会删除。删除录音后不能再重新转录；删除纠错稿后不能再重新生成纪要。")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
 
     private func hint(_ k: NoteKind) -> String {
         switch k {
-        case .restored: return "按原话顺序整理的纠错后全文，不做归纳"
-        case .full: return "按议题完整记录讨论、决议、风险和待办"
-        case .brief: return "只保留结论、决议和待办，一页看完"
+        case .restored: return String(localized: "按原话顺序整理的纠错后全文，不做归纳")
+        case .full: return String(localized: "按议题完整记录讨论、决议、风险和待办")
+        case .brief: return String(localized: "只保留结论、决议和待办，一页看完")
         }
     }
 }

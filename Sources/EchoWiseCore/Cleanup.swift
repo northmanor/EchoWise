@@ -15,19 +15,19 @@ public enum CleanupMode: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
     public var title: String {
         switch self {
-        case .audio: return "删除语音文件"
-        case .audioAndTranscripts: return "删除语音文件和转译文件"
-        case .all: return "删除所选会议的所有数据"
+        case .audio: return String(localized: "删除语音文件")
+        case .audioAndTranscripts: return String(localized: "删除语音文件和转译文件")
+        case .all: return String(localized: "删除所选会议的所有数据")
         }
     }
     public var detail: String {
         switch self {
         case .audio:
-            return "只删除录音（含麦克风 / 电脑声音分轨和分段录音）。原始稿、纠错稿、纪要都保留，会议仍在列表里，但不能再重新转录。"
+            return String(localized: "只删除录音（含麦克风 / 电脑声音分轨和分段录音）。原始稿、纠错稿、纪要都保留，会议仍在列表里，但不能再重新转录。")
         case .audioAndTranscripts:
-            return "删除录音，以及原始稿、纠错稿和转录中间文件（项目文件夹里的「原始稿」「纠错稿」也一并删除）。纪要、译文、问答记录保留，会议仍在列表里。"
+            return String(localized: "删除录音，以及原始稿、纠错稿和转录中间文件（项目文件夹里的「原始稿」「纠错稿」也一并删除）。纪要、译文、问答记录保留，会议仍在列表里。")
         case .all:
-            return "删除这场会议的全部内容：录音、所有文字文件（含纪要）以及项目文件夹里这场会议的子文件夹，会议从列表中移除。项目文件夹本身和其中其他文件不受影响。"
+            return String(localized: "删除这场会议的全部内容：录音、所有文字文件（含纪要）以及项目文件夹里这场会议的子文件夹，会议从列表中移除。项目文件夹本身和其中其他文件不受影响。")
         }
     }
 }
@@ -75,12 +75,14 @@ public enum Cleanup {
     }
 
     /// Recording bytes vs everything else (internal text files, meeting.json, and the published folder).
-    public static func usage(_ m: Meeting) -> MeetingUsage {
+    /// `includeOutput: false` measures only EchoWise's own data folder: project folders can live anywhere
+    /// (OneDrive, Dropbox, an external disk), and touching them at launch makes macOS ask for access to each.
+    public static func usage(_ m: Meeting, includeOutput: Bool = true) -> MeetingUsage {
         var u = MeetingUsage()
         for f in files(in: m.folder) {
             if isAudio(f, m) { u.audio += size(f) } else { u.text += size(f) }
         }
-        if let d = m.outputDir { u.text += size(d) }
+        if includeOutput, let d = m.outputDir { u.text += size(d) }
         return u
     }
 
@@ -159,6 +161,6 @@ public struct AfterNotesDeletion: Codable, Equatable, Sendable {
     }
     public var any: Bool { audio || raw || corrected || restored }
     public var labels: [String] {
-        [(audio, "录音文件"), (raw, "原始稿"), (corrected, "纠错稿"), (restored, "纠错还原稿")].filter(\.0).map(\.1)
+        [(audio, String(localized: "录音文件")), (raw, String(localized: "原始稿")), (corrected, String(localized: "纠错稿")), (restored, String(localized: "纠错还原稿"))].filter(\.0).map(\.1)
     }
 }

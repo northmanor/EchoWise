@@ -86,7 +86,7 @@ struct RichNoteView: View {
     var body: some View {
         ZStack {
             NoteWebView(markdown: markdown, onProgress: { progress = $0 }).opacity(progress >= 1 ? 1 : 0)
-            if progress < 1 { LoadingProgressView(progress: 0.5 + 0.5 * progress, label: "正在排版") }
+            if progress < 1 { LoadingProgressView(progress: 0.5 + 0.5 * progress, label: String(localized: "正在排版")) }
         }
     }
 }

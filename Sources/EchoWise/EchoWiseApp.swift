@@ -52,7 +52,7 @@ struct EchoWiseApp: App {
                 Button("关于 EchoWise") {
                     NSApplication.shared.orderFrontStandardAboutPanel(options: [
                         .applicationName: "EchoWise",
-                        .credits: NSAttributedString(string: Brand.slogan + "\n" + Brand.pipeline + "\n\n数据与风险说明\n" + AboutView.riskText,
+                        .credits: NSAttributedString(string: Brand.slogan + "\n" + Brand.pipeline + "\n\n" + AboutView.creditsText,
                                                      attributes: [.font: NSFont.systemFont(ofSize: 11)]),
                     ])
                 }
@@ -166,7 +166,7 @@ struct ContentView: View {
     @State private var searchQuery: SearchQuery?
     @State private var tagging: Meeting?
     @State private var showStats = false
-    /// Sidebar filter by 参会部门: "" = all, "∅" = meetings with no department.
+    /// Sidebar filter by 标签 (stored as department): "" = all, "∅" = meetings with no department.
     @AppStorage("departmentFilter") private var departmentFilter = ""
     private func inDept(_ m: Meeting) -> Bool {
         departmentFilter.isEmpty || (departmentFilter == "∅" ? m.department == nil : m.department == departmentFilter)
@@ -229,7 +229,7 @@ struct ContentView: View {
                         // The whole header row toggles, not only the small disclosure arrow.
                         .contentShape(Rectangle())
                         .onTapGesture { withAnimation(.easeInOut(duration: 0.2)) { setExpanded(g.id, collapsed.contains(g.id)) } }
-                        .help(g.id.isEmpty ? "改版前创建、尚未指定项目的会议" : g.id)
+                        .help(g.id.isEmpty ? String(localized: "改版前创建、尚未指定项目的会议") : g.id)
                         .contextMenu { projectMenu(g) }
                     }
                 }
@@ -239,18 +239,18 @@ struct ContentView: View {
                 VStack(spacing: 0) {
                 HStack(spacing: 6) {
                     Menu {
-                        Button("全部部门") { departmentFilter = "" }
+                        Button("标签列表") { departmentFilter = "" }
                         Divider()
                         ForEach(model.departments, id: \.self) { d in
                             Button { departmentFilter = d } label: { if departmentFilter == d { Label(d, systemImage: "checkmark") } else { Text(d) } }
                         }
-                        Button("未指定部门") { departmentFilter = "∅" }
+                        Button("未指定标签") { departmentFilter = "∅" }
                     } label: {
-                        Label(departmentFilter.isEmpty ? "全部部门" : departmentFilter == "∅" ? "未指定部门" : departmentFilter,
+                        Label(departmentFilter.isEmpty ? String(localized: "标签列表") : departmentFilter == "∅" ? String(localized: "未指定标签") : departmentFilter,
                               systemImage: departmentFilter.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                             .font(.caption).foregroundStyle(departmentFilter.isEmpty ? Color.secondary : Color.teal)
                     }
-                    .menuStyle(.borderlessButton).fixedSize().help("按参会部门筛选左侧会议")
+                    .menuStyle(.borderlessButton).fixedSize().help("按标签筛选左侧会议")
                     if !departmentFilter.isEmpty {
                         Button { departmentFilter = "" } label: { Image(systemName: "xmark.circle.fill").font(.caption) }
                             .buttonStyle(.borderless).foregroundStyle(.secondary).help("清除筛选")
@@ -311,9 +311,6 @@ struct ContentView: View {
             }
             ToolbarItem(placement: .navigation) { AutoModeBadge() }
             ToolbarItemGroup {
-                Text(model.autoShare.map { "\($0)%" } ?? "0%")
-                    .font(.callout.monospacedDigit().weight(.semibold)).foregroundStyle(.purple)
-                    .help("自动录音的会议占比（「自」÷ 全部会议，不含已归档）")
                 Button { showRecorder = true } label: {
                     Label("新录音", systemImage: "record.circle.fill").labelStyle(.titleAndIcon)
                         .foregroundStyle(model.isRecordingActive ? Color.secondary : Color.purple).fontWeight(.semibold)
@@ -459,7 +456,7 @@ extension ContentView {
                 // Only the most recently assigned tag, right-aligned, ~6 letters wide.
                 if let t = model.tags(of: m).last {
                     TagChip(tag: t, small: true).frame(width: 52, alignment: .trailing)
-                        .help("标签：" + model.tags(of: m).map(\.name).joined(separator: "、"))
+                        .help(String(localized: "标签：\(model.tags(of: m).map(\.name).joined(separator: "、"))"))
                 }
             }
             HStack {
@@ -490,8 +487,8 @@ extension ContentView {
             Button("打开会议纪要文件夹") { model.openNotesFolder(m) }.disabled(m.outputDir == nil)
             Button("打开项目文件夹") { model.openProjectFolder(m) }.disabled(m.projectPath == nil)
             Divider()
-            Menu("参会部门" + (m.department.map { "（\($0)）" } ?? "")) { DepartmentMenuItems(meeting: m) }
-            Button("标签…") { tagging = m }
+            Menu(m.department.map { String(localized: "标签（\($0)）") } ?? String(localized: "标签")) { DepartmentMenuItems(meeting: m) }
+            Button("彩色标签…") { tagging = m }
             if m.pinnedAt != nil {
                 Button("取消 Pin") { model.unpin(m) }
             } else {
@@ -542,16 +539,16 @@ extension ContentView {
 
     var deleteTitle: String {
         switch model.deleteRequest {
-        case .meeting(let m): return "删除会议「\(m.title)」？"
-        case .project(_, let name, let ms): return "删除项目「\(name)」下的全部 \(ms.count) 场会议？"
+        case .meeting(let m): return String(localized: "删除会议「\(m.title)」？")
+        case .project(_, let name, let ms): return String(localized: "删除项目「\(name)」下的全部 \(ms.count) 场会议？")
         case nil: return ""
         }
     }
 
     func deleteMessage(_ t: AppModel.RemovalTarget) -> String {
-        var s = "会把原始录音、EchoWise 内部文件，以及项目里「\(Meeting.projectNotesDir)」下对应的会议文件夹（转录稿、纠错稿、纪要）移到废纸篓，需要时可以从废纸篓恢复。"
-        if case .project = t { s += "\n项目文件夹本身和其中的其他文件不会被删除。已归档的会议也会一起删除。" }
-        return s + "\n只想不在 EchoWise 里显示？选「改为归档」，文件都会保留。"
+        var s = String(localized: "会把原始录音、EchoWise 内部文件，以及项目里「\(Meeting.projectNotesDir)」下对应的会议文件夹（转录稿、纠错稿、纪要）移到废纸篓，需要时可以从废纸篓恢复。")
+        if case .project = t { s += "\n" + String(localized: "项目文件夹本身和其中的其他文件不会被删除。已归档的会议也会一起删除。") }
+        return s + "\n" + String(localized: "只想不在 EchoWise 里显示？选「改为归档」，文件都会保留。")
     }
 }
 
@@ -592,7 +589,7 @@ struct ArchiveView: View {
                             }
                         } header: {
                             HStack {
-                                Label(path.isEmpty ? "未指定项目" : (path as NSString).lastPathComponent, systemImage: "folder")
+                                Label(path.isEmpty ? String(localized: "未指定项目") : (path as NSString).lastPathComponent, systemImage: "folder")
                                 Spacer()
                                 Button("全部恢复") { model.setArchived(ms, false) }.buttonStyle(.borderless)
                             }.help(path)
@@ -638,7 +635,8 @@ struct StatusBadge: View {
         HStack(spacing: 4) {
             if busy != nil { ProgressView().controlSize(.mini) }
             else if meeting.status == .recording { Circle().fill(.red).frame(width: 7, height: 7) }
-            Text(t).foregroundStyle(c).fontWeight(busy != nil ? .semibold : .regular)
+            // busy phrases (转录中 …) are stored/compared elsewhere: localize only at display; non-key values show as-is.
+            Text(uiBusyLabel(t)).foregroundStyle(c).fontWeight(busy != nil ? .semibold : .regular)
         }
     }
 }
@@ -646,9 +644,9 @@ struct StatusBadge: View {
 /// 「1小时05分」「12分30秒」「45秒」 -- a duration that cannot be mistaken for a clock time.
 func formatDurationCN(_ s: Double) -> String {
     let t = Int(s.rounded())
-    if t >= 3600 { return String(format: "%d小时%02d分", t / 3600, t / 60 % 60) }
-    if t >= 60 { return String(format: "%d分%02d秒", t / 60, t % 60) }
-    return "\(t)秒"
+    if t >= 3600 { return String(format: String(localized: "%d小时%02d分"), t / 3600, t / 60 % 60) }
+    if t >= 60 { return String(format: String(localized: "%d分%02d秒"), t / 60, t % 60) }
+    return String(localized: "\(t)秒")
 }
 
 func formatDuration(_ s: Double) -> String {

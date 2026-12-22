@@ -153,13 +153,13 @@ public enum JSONExtract {
 
     public static func suspects(from text: String) throws -> [RawSuspectLike] {
         guard let body = body(text), let data = body.data(using: .utf8) else {
-            throw PipelineError.badModelOutput("没有找到 JSON：\(text.prefix(160))")
+            throw PipelineError.badModelOutput(String(localized: "没有找到 JSON：\(text.prefix(160))"))
         }
         let parsed = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
         // Cut off mid-list (the service's output limit): keep every complete {...} item before the cut.
         let salvaged = parsed == nil ? completeObjects(in: text) : []
         guard let json = parsed ?? (salvaged.isEmpty ? nil : salvaged) else {
-            throw PipelineError.badModelOutput("模型返回的 JSON 不完整或有语法错误：\(body.prefix(160))")
+            throw PipelineError.badModelOutput(String(localized: "模型返回的 JSON 不完整或有语法错误：\(body.prefix(160))"))
         }
         var list: [Any]
         if let a = json as? [Any] { list = a }

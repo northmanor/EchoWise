@@ -36,6 +36,13 @@ TS=(); [ -n "${SIGN_ID:-}" ] && TS=(--timestamp)
 codesign --force --options runtime ${TS[@]+"${TS[@]}"} --sign "${SIGN_ID:--}" "$APP/Contents/MacOS/whisper-cli"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp CHANGELOG.md "$APP/Contents/Resources/CHANGELOG.md"   # shown in 设置 → 版本历史
+# UI languages: Chinese source strings are the keys; en.lproj holds the English table. zh-Hans.lproj only needs to exist.
+for L in Localization/*.lproj; do
+  [ -d "$L" ] || continue
+  mkdir -p "$APP/Contents/Resources/$(basename "$L")"
+  cp "$L"/* "$APP/Contents/Resources/$(basename "$L")/"
+done
+[ -f CHANGELOG.en.md ] && cp CHANGELOG.en.md "$APP/Contents/Resources/CHANGELOG.en.md"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -49,7 +56,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${VERSION}</string>
-  <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+  <key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
+  <key>CFBundleLocalizations</key><array><string>zh-Hans</string><string>en</string></array>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHighResolutionCapable</key><true/>

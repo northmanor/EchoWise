@@ -54,9 +54,9 @@ public enum Updater {
         case network(String), noRelease, checksum
         public var errorDescription: String? {
             switch self {
-            case .network(let s): return "连不上 GitHub：\(s)"
-            case .noRelease: return "GitHub 上还没有可下载的版本"
-            case .checksum: return "下载的安装包校验不一致（可能下载不完整或被篡改），已删除，请稍后重试"
+            case .network(let s): return String(localized: "连不上 GitHub：\(s)")
+            case .noRelease: return String(localized: "GitHub 上还没有可下载的版本")
+            case .checksum: return String(localized: "下载的安装包校验不一致（可能下载不完整或被篡改），已删除，请稍后重试")
             }
         }
     }
@@ -93,7 +93,7 @@ public enum Updater {
             q.setValue("application/octet-stream", forHTTPHeaderField: "Accept")
             sources.append(q)
         }
-        var opened: (URLSession.AsyncBytes, URLResponse)?, lastError = "未知错误"
+        var opened: (URLSession.AsyncBytes, URLResponse)?, lastError = String(localized: "未知错误")
         attempts: for attempt in 0..<3 {
             for var req in sources {
                 req.setValue("EchoWise", forHTTPHeaderField: "User-Agent")
@@ -178,8 +178,8 @@ public enum Updater {
         case mount(String), noApp
         public var errorDescription: String? {
             switch self {
-            case .mount(let s): return "无法打开安装包：\(s)"
-            case .noApp: return "安装包里没有找到 EchoWise.app"
+            case .mount(let s): return String(localized: "无法打开安装包：\(s)")
+            case .noApp: return String(localized: "安装包里没有找到 EchoWise.app")
             }
         }
     }

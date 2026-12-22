@@ -26,11 +26,11 @@ extension AppModel {
                 edit(id) { cur in
                     cur.audioCleared = updated.audioCleared; cur.hasSystemAudio = updated.hasSystemAudio; cur.parts = updated.parts
                     cur.transcriptsCleared = updated.transcriptsCleared; cur.outputs = updated.outputs
-                    cur.error = "提示：纪要已生成，已按设置把\(o.labels.joined(separator: "、"))移到废纸篓（需要时可从废纸篓恢复）。"
+                    cur.error = String(localized: "提示：纪要已生成，已按设置把\(o.labels.joined(separator: String(localized: "、")))移到废纸篓（需要时可从废纸篓恢复）。")
                 }
                 refreshStorage()
             } catch {
-                edit(id) { $0.error = "提示：纪要已生成，但按设置自动删除文件时出错：\(error.localizedDescription)" }
+                edit(id) { $0.error = String(localized: "提示：纪要已生成，但按设置自动删除文件时出错：\(error.localizedDescription)") }
             }
         }
     }

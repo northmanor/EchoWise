@@ -129,17 +129,17 @@ public enum WhisperModel: String, CaseIterable, Sendable {
 
     public var displayName: String {
         switch self {
-        case .turbo: return "large-v3-turbo（推荐）"
+        case .turbo: return String(localized: "large-v3-turbo（推荐）")
         case .largeV3: return "large-v3"
-        case .medium: return "medium（内存紧张时的备选）"
+        case .medium: return String(localized: "medium（内存紧张时的备选）")
         }
     }
 
     public var detail: String {
         switch self {
-        case .turbo: return "约 1.6 GB。中文和专有名词更准，速度最快，运行时占用约 2.5 GB 内存。"
-        case .largeV3: return "约 3 GB。质量最高，运行时需要 4 GB 以上空闲内存。"
-        case .medium: return "约 1.5 GB。质量略低于 turbo，内存占用相近。"
+        case .turbo: return String(localized: "约 1.6 GB。中文和专有名词更准，速度最快，运行时占用约 2.5 GB 内存。")
+        case .largeV3: return String(localized: "约 3 GB。质量最高，运行时需要 4 GB 以上空闲内存。")
+        case .medium: return String(localized: "约 1.5 GB。质量略低于 turbo，内存占用相近。")
         }
     }
 
@@ -160,7 +160,7 @@ public enum ModelMirror: String, CaseIterable, Identifiable, Sendable {
     case huggingFace, hfMirror
     public var id: String { rawValue }
     public var base: String { self == .huggingFace ? "https://huggingface.co" : "https://hf-mirror.com" }
-    public var displayName: String { self == .huggingFace ? "Hugging Face（官方）" : "hf-mirror.com（国内镜像）" }
+    public var displayName: String { self == .huggingFace ? String(localized: "Hugging Face（官方）") : String(localized: "hf-mirror.com（国内镜像）") }
 }
 
 /// Downloads a whisper model into AppPaths.models with progress, cancellation and SHA-256 verification.
@@ -197,30 +197,30 @@ public final class ModelDownloader: NSObject, URLSessionDownloadDelegate, @unche
         let fm = FileManager.default
         let staging = AppPaths.models.appendingPathComponent(".\(model.rawValue).part")
         try? fm.removeItem(at: staging)
-        do { try fm.moveItem(at: location, to: staging) } catch { onEvent(.failed("保存下载文件失败：\(error.localizedDescription)")); return }
+        do { try fm.moveItem(at: location, to: staging) } catch { onEvent(.failed(String(localized: "保存下载文件失败：\(error.localizedDescription)"))); return }
         if let code = (downloadTask.response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(code) {
-            try? fm.removeItem(at: staging); onEvent(.failed("下载服务器返回 \(code)，可以换一个下载源再试")); return
+            try? fm.removeItem(at: staging); onEvent(.failed(String(localized: "下载服务器返回 \(code)，可以换一个下载源再试"))); return
         }
         onEvent(.verifying)
         if let want = model.expectedBytes, let got = (try? fm.attributesOfItem(atPath: staging.path))?[.size] as? Int64, got != want {
-            try? fm.removeItem(at: staging); onEvent(.failed("文件大小不对（\(got) / \(want) 字节），下载可能不完整，请重试")); return
+            try? fm.removeItem(at: staging); onEvent(.failed(String(localized: "文件大小不对（\(got) / \(want) 字节），下载可能不完整，请重试"))); return
         }
         if let want = model.sha256 {
             guard let got = try? Self.sha256(of: staging), got == want else {
-                try? fm.removeItem(at: staging); onEvent(.failed("文件校验失败，已删除，请重试或换一个下载源")); return
+                try? fm.removeItem(at: staging); onEvent(.failed(String(localized: "文件校验失败，已删除，请重试或换一个下载源"))); return
             }
         }
         let dest = AppPaths.models.appendingPathComponent(model.rawValue)
         try? fm.removeItem(at: dest)
         do { try fm.moveItem(at: staging, to: dest); onEvent(.finished(dest)) }
-        catch { onEvent(.failed("安装模型失败：\(error.localizedDescription)")) }
+        catch { onEvent(.failed(String(localized: "安装模型失败：\(error.localizedDescription)"))) }
         session.finishTasksAndInvalidate()
     }
 
     public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard let error else { return }
         if cancelled || (error as NSError).code == NSURLErrorCancelled { onEvent(.cancelled) }
-        else { onEvent(.failed("下载失败：\(error.localizedDescription)。可以在设置里换成国内镜像再试")) }
+        else { onEvent(.failed(String(localized: "下载失败：\(error.localizedDescription)。可以在设置里换成国内镜像再试"))) }
     }
 
     /// Streaming SHA-256 (the models are 1.5 GB+; never load them into memory).
@@ -293,8 +293,8 @@ public final class WhisperCLITranscriber: @unchecked Sendable {
     /// Transcribe `audio` into `outDir/raw.{txt,srt,json}`. `prompt` biases recognition toward glossary terms.
     public func transcribe(audio: URL, outDir: URL, prompt: String?, control: ProcessControl? = nil,
                            progress: @escaping @Sendable (Double) -> Void) async throws -> TranscriptionResult {
-        guard isInstalled else { throw PipelineError.transcription("转录引擎缺失：请重新安装 EchoWise（安装包内置了转录引擎）") }
-        guard let (model, modelURL) = pickModel() else { throw PipelineError.transcription("还没有转录模型：请到 设置 → 转录 下载（推荐 large-v3-turbo）") }
+        guard isInstalled else { throw PipelineError.transcription(String(localized: "转录引擎缺失：请重新安装 EchoWise（安装包内置了转录引擎）")) }
+        guard let (model, modelURL) = pickModel() else { throw PipelineError.transcription(String(localized: "还没有转录模型：请到 设置 → 转录 下载（推荐 large-v3-turbo）")) }
         try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
         let wav = FileManager.default.temporaryDirectory.appendingPathComponent("echowise-\(UUID().uuidString).wav")
         defer { try? FileManager.default.removeItem(at: wav) }
@@ -381,7 +381,7 @@ public final class WhisperCLITranscriber: @unchecked Sendable {
         try? srt.write(to: base.appendingPathExtension("srt"), atomically: true, encoding: .utf8)
         let hints = Self.lowConfidence(jsonURL: base.appendingPathExtension("json"))
         guard !text.replacingOccurrences(of: RepetitionGuard.marker, with: "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw PipelineError.transcription("没有识别到有效语音（录音可能太短、音量太低，或大部分是背景声/音乐）")
+            throw PipelineError.transcription(String(localized: "没有识别到有效语音（录音可能太短、音量太低，或大部分是背景声/音乐）"))
         }
         return TranscriptionResult(text: text, segments: SRT.parse(srt), lowConfidenceHints: hints,
                                    modelName: model.rawValue, seconds: Date().timeIntervalSince(t0), repetitionLoops: loops)
@@ -466,7 +466,7 @@ private func runProcessInner(_ exe: URL, _ args: [String], control: ProcessContr
             control.detach()
             if control.isCancelled { cont.resume(throwing: CancellationError()) }
             else if proc.terminationStatus == 0 { cont.resume() }
-            else { cont.resume(throwing: PipelineError.transcription("退出码 \(proc.terminationStatus)：\(tail.last(300))")) }
+            else { cont.resume(throwing: PipelineError.transcription(String(localized: "退出码 \(proc.terminationStatus)：\(tail.last(300))"))) }
         }
         do { try p.run(); control.attach(p) } catch { cont.resume(throwing: PipelineError.transcription(error.localizedDescription)) }
     }
@@ -496,7 +496,7 @@ public enum AudioConverter {
         let src = try AVAudioFile(forReading: input)
         guard let floatFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false),
               let converter = AVAudioConverter(from: src.processingFormat, to: floatFormat) else {
-            throw PipelineError.transcription("无法创建音频转换器")
+            throw PipelineError.transcription(String(localized: "无法创建音频转换器"))
         }
         let tmp = output.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString)-f32.caf")
         defer { try? FileManager.default.removeItem(at: tmp) }
@@ -519,7 +519,7 @@ public enum AudioConverter {
                     outStatus.pointee = .haveData
                     return buf
                 }
-                if let err { throw PipelineError.transcription("转码失败：\(err.localizedDescription)") }
+                if let err { throw PipelineError.transcription(String(localized: "转码失败：\(err.localizedDescription)")) }
                 if out.frameLength > 0, let ch = out.floatChannelData?[0] {
                     for i in 0..<Int(out.frameLength) { peak = max(peak, abs(ch[i])) }
                     try mid.write(from: out)
@@ -538,7 +538,7 @@ public enum AudioConverter {
         guard let intFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16_000, channels: 1, interleaved: true),
               let fbuf = AVAudioPCMBuffer(pcmFormat: floatFormat, frameCapacity: 65_536),
               let ibuf = AVAudioPCMBuffer(pcmFormat: intFormat, frameCapacity: 65_536) else {
-            throw PipelineError.transcription("无法分配音频缓冲区")
+            throw PipelineError.transcription(String(localized: "无法分配音频缓冲区"))
         }
         while mid.framePosition < mid.length {
             let want = AVAudioFrameCount(min(Int64(65_536), mid.length - mid.framePosition))

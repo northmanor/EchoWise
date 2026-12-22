@@ -7,7 +7,7 @@ import SwiftUI
 struct ProjectPicker: View {
     @EnvironmentObject var model: AppModel
     @Binding var project: URL?
-    var title = "所属项目（必选）"
+    var title = String(localized: "所属项目（必选）")
     /// Pre-select the most recently used folder.
     var preselect = true
     /// Called when the USER picks a folder (a row click or the dialog), as opposed to the automatic preselection.
@@ -68,8 +68,8 @@ struct ProjectPicker: View {
     private func choose() {
         let p = NSOpenPanel()
         p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true
-        p.prompt = "选择项目"
-        p.message = "选择这场会议所属的项目文件夹，转录稿和纪要会保存在其下的「\(Meeting.projectNotesDir)」中"
+        p.prompt = String(localized: "选择项目")
+        p.message = String(localized: "选择这场会议所属的项目文件夹，转录稿和纪要会保存在其下的「\(Meeting.projectNotesDir)」中")
         if p.runModal() == .OK, let u = p.url { project = u; onUserPick?() }
     }
 }
@@ -107,9 +107,9 @@ struct AutoRunToggle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Toggle(afterImport ? "导入后自动执行：转录 → 纠错 → 生成纪要" : "结束录音后自动执行：转录 → 纠错 → 生成纪要", isOn: $isOn)
-            Text((model.autoCorrect ? "纠错自动采纳把握高的建议；" : "纠错环节如有需要确认的词会弹框，确认后继续；")
-                 + (model.autoNotes ? "" : "纪要需手动生成（设置 →「录音与自动模式」可改）；")
-                 + "纪要按上次选择的类型（\(model.defaultNoteKinds.map(\.rawValue).joined(separator: "、"))）和格式（\(model.defaultFormat.rawValue)）生成。")
+            Text((model.autoCorrect ? String(localized: "纠错自动采纳把握高的建议；") : String(localized: "纠错环节如有需要确认的词会弹框，确认后继续；"))
+                 + (model.autoNotes ? "" : String(localized: "纪要需手动生成（设置 →「录音与自动模式」可改）；"))
+                 + String(localized: "纪要按上次选择的类型（\(model.defaultNoteKinds.map(\.uiKindName).joined(separator: "、"))）和格式（\(model.defaultFormat.rawValue)）生成。"))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }

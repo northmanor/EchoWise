@@ -71,8 +71,8 @@ struct CorrectionSheet: View {
         VStack(alignment: .leading, spacing: 4) {
             if review != nil {
                 Text("复核纠错：\(lowItems.count) 个把握低的词等你确认").font(.title2.bold())
-                Text("「\(meeting.title)」已自动纠错并继续了后续步骤。下面的词模型没有把握，暂时保持原样：确认、选建议或自己输入正确写法。"
-                     + "勾选「记住」的结果会写进纠错词库，以后同样的识别错误会直接改正，模型也会参考它们，需要你改的会越来越少。")
+                Text(String(localized: "「\(meeting.title)」已自动纠错并继续了后续步骤。下面的词模型没有把握，暂时保持原样：确认、选建议或自己输入正确写法。")
+                     + String(localized: "勾选「记住」的结果会写进纠错词库，以后同样的识别错误会直接改正，模型也会参考它们，需要你改的会越来越少。"))
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("本次发现 \(items.count) 个需要确认的词").font(.title2.bold())
@@ -126,7 +126,7 @@ struct CorrectionSheet: View {
             if !s.context.isEmpty { Text("上下文：…\(s.context)…").font(.callout).foregroundStyle(.secondary) }
             Picker("", selection: binding.choice) {
                 ForEach(s.suggestions, id: \.text) { sug in
-                    Text("改为「\(sug.text)」" + (sug.reason.isEmpty ? "" : " — \(sug.reason)")).tag(Answer.Choice.suggestion(sug.text))
+                    Text(sug.reason.isEmpty ? String(localized: "改为「\(sug.text)」") : String(localized: "改为「\(sug.text)」") + " — \(sug.reason)").tag(Answer.Choice.suggestion(sug.text))
                 }
                 Text(s.terms.count > 1 ? "保持各自原样（识别正确）" : "保持原样「\(s.primary)」（识别正确）").tag(Answer.Choice.keep)
                 Text("✍️ 自己输入").tag(Answer.Choice.custom)
@@ -147,7 +147,7 @@ struct CorrectionSheet: View {
     }
 
     private func confidenceBadge(_ c: String) -> some View {
-        let (text, color): (String, Color) = c == "high" ? ("把握高", .green) : c == "low" ? ("把握低", .orange) : ("把握中", .blue)
+        let (text, color): (String, Color) = c == "high" ? (String(localized: "把握高"), .green) : c == "low" ? (String(localized: "把握低"), .orange) : (String(localized: "把握中"), .blue)
         return Text(text).font(.caption.bold()).foregroundStyle(.white)
             .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(color))
     }

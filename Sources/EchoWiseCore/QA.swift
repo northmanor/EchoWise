@@ -74,10 +74,10 @@ public enum AttachmentReader {
         case unsupported(String), tooLarge(String), empty(String), failed(String, String)
         public var errorDescription: String? {
             switch self {
-            case .unsupported(let n): return "不支持的附件类型：\(n)。支持文本/Markdown/CSV、Word/RTF/HTML、PDF 和图片。"
-            case .tooLarge(let n): return "附件太大（超过 30MB）：\(n)"
-            case .empty(let n): return "没有从附件里读到文字：\(n)（图片请确认文字清晰）"
-            case .failed(let n, let m): return "读取附件失败：\(n)（\(m)）"
+            case .unsupported(let n): return String(localized: "不支持的附件类型：\(n)。支持文本/Markdown/CSV、Word/RTF/HTML、PDF 和图片。")
+            case .tooLarge(let n): return String(localized: "附件太大（超过 30MB）：\(n)")
+            case .empty(let n): return String(localized: "没有从附件里读到文字：\(n)（图片请确认文字清晰）")
+            case .failed(let n, let m): return String(localized: "读取附件失败：\(n)（\(m)）")
             }
         }
     }
@@ -100,13 +100,13 @@ public enum AttachmentReader {
         let text: String
         switch k {
         case .text:
-            guard let t = readTextLossy(url) else { throw ReadError.failed(name, "无法按文本读取") }
+            guard let t = readTextLossy(url) else { throw ReadError.failed(name, String(localized: "无法按文本读取")) }
             text = t
         case .document:
             do { text = try NSAttributedString(url: url, options: [:], documentAttributes: nil).string }
             catch { throw ReadError.failed(name, error.localizedDescription) }
         case .pdf:
-            guard let doc = PDFDocument(url: url) else { throw ReadError.failed(name, "PDF 无法打开") }
+            guard let doc = PDFDocument(url: url) else { throw ReadError.failed(name, String(localized: "PDF 无法打开")) }
             var t = doc.string ?? ""
             if t.trimmingCharacters(in: .whitespacesAndNewlines).count < 20 {   // scanned PDF: OCR the pages
                 t = (0..<min(doc.pageCount, 20)).compactMap { i -> String? in
@@ -118,7 +118,7 @@ public enum AttachmentReader {
             text = t
         case .image:
             guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
-                  let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else { throw ReadError.failed(name, "图片无法解码") }
+                  let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else { throw ReadError.failed(name, String(localized: "图片无法解码")) }
             text = try ocr(img)
         }
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -263,13 +263,13 @@ public enum ChatGoal: String, Codable, CaseIterable, Sendable, Identifiable {
     case chat, edit, newVersion
     public var id: String { rawValue }
     public var title: String {
-        switch self { case .chat: return "简单聊聊"; case .edit: return "修改已有的会议纪要"; case .newVersion: return "修改并新增会议纪要" }
+        switch self { case .chat: return String(localized: "简单聊聊"); case .edit: return String(localized: "修改已有的会议纪要"); case .newVersion: return String(localized: "修改并新增会议纪要") }
     }
     public var hint: String {
         switch self {
-        case .chat: return "只回答问题，不改动纪要"
-        case .edit: return "按你的要求直接修改当前纪要，改完可以撤销"
-        case .newVersion: return "按你的要求重新生成一份新版本纪要（v2、v3…），旧版本保留"
+        case .chat: return String(localized: "只回答问题，不改动纪要")
+        case .edit: return String(localized: "按你的要求直接修改当前纪要，改完可以撤销")
+        case .newVersion: return String(localized: "按你的要求重新生成一份新版本纪要（v2、v3…），旧版本保留")
         }
     }
 }
@@ -394,7 +394,7 @@ public enum QAStore {
     /// Items left pending by a quit / crash are marked interrupted so they can be retried.
     public static func load(_ m: Meeting) -> [QAItem] {
         guard let d = try? Data(contentsOf: url(m)), var items = try? dec.decode([QAItem].self, from: d) else { return [] }
-        for i in items.indices where items[i].isPending { items[i].error = "回答被中断（App 已退出），请点「重新回答」。" }
+        for i in items.indices where items[i].isPending { items[i].error = String(localized: "回答被中断（App 已退出），请点「重新回答」。") }
         return items
     }
 

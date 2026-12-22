@@ -18,7 +18,7 @@ final class BilingualTests: XCTestCase {
 
     func testTranslationKeepsVisualsAndDropsProvenance() async throws {
         let p = EchoProvider()
-        let md = Provenance.line(service: "DeepSeek（个人账号）", model: "deepseek-flash") + "\n\n# 会议纪要精要｜T\n> [!结论] 好"
+        let md = Provenance.line(service: "DeepSeek", model: "deepseek-flash") + "\n\n# 会议纪要精要｜T\n> [!结论] 好"
         _ = try await NotesPipeline(provider: p).translate(md, to: .en)
         let u = p.sent[0].content
         XCTAssertTrue(u.contains("[!Conclusion]") && u.contains("> [!结论] 好"))
@@ -28,8 +28,8 @@ final class BilingualTests: XCTestCase {
     }
 
     func testCopyLeavesOutProvenance() {
-        let md = Provenance.line(service: "Ollama（个人账号）", model: "qwen2.5:7b", transcription: "本机离线引擎 whisper.cpp（未联网，录音不出本机）") + "\n\n# 标题"
-        XCTAssertTrue(md.contains("Ollama（个人账号）") && md.contains("未联网"))
+        let md = Provenance.line(service: "Ollama", model: "qwen2.5:7b", transcription: "本机离线引擎 whisper.cpp（未联网，录音不出本机）") + "\n\n# 标题"
+        XCTAssertTrue(md.contains("Ollama") && md.contains("未联网"))
         XCTAssertEqual(Provenance.strip(md), "# 标题")
         XCTAssertFalse(NoteHTML.plainText(Provenance.strip(md)).contains("整理于"))
     }

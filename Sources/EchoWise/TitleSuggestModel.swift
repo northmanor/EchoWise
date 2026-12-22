@@ -18,7 +18,7 @@ extension AppModel {
 
     /// Returns a suggested title (not applied: the caller puts it in the title field for you to confirm).
     func suggestTitle(_ m: Meeting) async -> String? {
-        guard let notes = notesForTitle(m) else { errorMessage = "这场会议还没有生成纪要，无法总结标题。"; return nil }
+        guard let notes = notesForTitle(m) else { errorMessage = String(localized: "这场会议还没有生成纪要，无法总结标题。"); return nil }
         do {
             let p = try makeProvider(for: m.id)
             guard await ensureConsent(p) else { return nil }
@@ -33,7 +33,7 @@ extension AppModel {
             ])
             serviceRecovered()
             let t = Self.cleanTitle(reply)
-            if t.isEmpty { errorMessage = "模型没有给出可用的标题，请重试。"; return nil }
+            if t.isEmpty { errorMessage = String(localized: "模型没有给出可用的标题，请重试。"); return nil }
             return t
         } catch {
             errorMessage = friendly(error)

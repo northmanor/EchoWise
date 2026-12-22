@@ -3,7 +3,7 @@ import XCTest
 
 final class NotesEditSearchTests: XCTestCase {
     let sample = """
-    <span style="color:#8a8a8a;font-size:12px">由 DeepSeek（个人账号） · deepseek-flash 整理于 2026-11-16 10:00 · 会议编号 IN-20261116-093000</span>
+    <span style="color:#8a8a8a;font-size:12px">由 DeepSeek · deepseek-flash 整理于 2026-11-16 10:00 · 会议编号 IN-20261116-093000</span>
 
     # 会议纪要完整版｜Apollo 热食预测
 

@@ -123,11 +123,11 @@ struct AutoRecordSettingsView: View {
             }
             if CalendarReader.authorized {
                 Section(model.autoMode ? "当前状态" : "当前状态（自动模式未打开，仅供核对）") {
-                    LabeledContent("日历权限", value: CalendarReader.authorized ? "已允许" : "未允许")
-                    LabeledContent("屏幕", value: model.autoStatus.locked ? "已锁定" : "未锁定")
+                    LabeledContent("日历权限", value: CalendarReader.authorized ? String(localized: "已允许") : String(localized: "未允许"))
+                    LabeledContent("屏幕", value: model.autoStatus.locked ? String(localized: "已锁定") : String(localized: "未锁定"))
                     if let n = model.autoStatus.dayNote { LabeledContent("日期", value: n) }
-                    LabeledContent("Teams 麦克风", value: model.autoStatus.teamsMic ? "正在使用" : "未使用")
-                    LabeledContent("已入会的会议", value: model.autoStatus.joinedTitle ?? "无")
+                    LabeledContent("Teams 麦克风", value: model.autoStatus.teamsMic ? String(localized: "正在使用") : String(localized: "未使用"))
+                    LabeledContent("已入会的会议", value: model.autoStatus.joinedTitle ?? String(localized: "无"))
                     if let p = model.autoPending { LabeledContent("等待重新入会", value: p.event.title) }
                     if let s = model.autoSession {
                         LabeledContent("正在自动录制", value: s.event.title)
@@ -189,6 +189,17 @@ struct AboutView: View {
                 Text(AppModel.appVersion).font(.title3).foregroundStyle(.secondary)
                 Text(Brand.slogan).font(.headline)
                 Text(Brand.pipeline).foregroundStyle(.secondary)
+                LanguagePicker().padding(.vertical, 4)
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("产品愿景", systemImage: "sparkles").font(.headline)
+                    ForEach(AboutView.visionLines, id: \.self) { Text($0).fixedSize(horizontal: false, vertical: true) }
+                    Label("企业隐私数据保护", systemImage: "lock.shield.fill").font(.headline).foregroundStyle(.green).padding(.top, 4)
+                    ForEach(AboutView.privacyLines, id: \.self) { Text($0).fixedSize(horizontal: false, vertical: true) }
+                }
+                .font(.callout)
+                .padding(14).frame(maxWidth: 560, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.green.opacity(0.08)))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.green.opacity(0.35)))
                 VStack(alignment: .leading, spacing: 6) {
                     Text("数据与风险说明").font(.headline)
                     ForEach(AboutView.riskLines, id: \.self) { Text($0).fixedSize(horizontal: false, vertical: true) }
@@ -201,23 +212,36 @@ struct AboutView: View {
         }
     }
 
+    static let visionLines = [
+        String(localized: "让每一场会议都被准确记录、被真正理解：EchoWise 把录音、转录、纠错和纪要整理连成一条线，开完会纪要就已经在手边。"),
+        String(localized: "越用越懂你：你确认过的人名、专有名词和术语会进入本机纠错词库，用得越久，识别越准，需要你动手改的越少。"),
+    ]
+    static let privacyLines = [
+        String(localized: "· 录音与转录全程在本机离线完成，原始音频永远不离开这台 Mac。"),
+        String(localized: "· 企业用户可以在 设置 →「模型」里添加自定义服务，填写企业认证过的大模型服务地址（企业网关 / 私有部署），会议内容只会发送到这个地址，不会发送到未经企业认证的外部服务商。"),
+        String(localized: "· 也可以选用本机 Ollama，让会议内容完全不出本机；首次向任何外部服务发送内容前，EchoWise 都会先征得你的同意。"),
+    ]
     static let riskLines = [
-        "EchoWise 是开源的本地会议助手（MIT 许可），不收集任何使用数据。",
-        "· 录音：原始音频只保存在这台 Mac 上（EchoWise 的应用数据目录），不会上传或发送到这台设备以外。",
-        "· 转录：由 App 内置的 whisper.cpp 引擎在本机离线完成，全程不联网，转录稿同样只保存在本机。",
-        "· 纠错与纪要：只把转录后的文字发送给你在设置里配置的大模型服务，不发送任何音频。想完全不出本机，可以选用本机 Ollama；使用云端服务时，请确认它符合你所在组织的数据政策。",
-        "· 自动模式：只在你已接受的 Teams 会议进行中、电脑处于使用状态且你已入会并开启音频时才开始录音；关闭音频时暂停，离开会议后停止，最长时长可在设置里调整。录音结束后是否自动转录、纠错、生成纪要由你在设置里选择，默认只录音。日历只读取，不做修改。",
-        "· 请遵守当地法律和所在组织关于会议录音的规定，需要时提前告知参会人。",
+        String(localized: "EchoWise 是开源的本地会议助手（MIT 许可），不收集任何使用数据。"),
+        String(localized: "· 录音：原始音频只保存在这台 Mac 上（EchoWise 的应用数据目录），不会上传或发送到这台设备以外。"),
+        String(localized: "· 转录：由 App 内置的 whisper.cpp 引擎在本机离线完成，全程不联网，转录稿同样只保存在本机。"),
+        String(localized: "· 纠错与纪要：只把转录后的文字发送给你在设置里配置的大模型服务，不发送任何音频。想完全不出本机，可以选用本机 Ollama；使用云端服务时，请确认它符合你所在组织的数据政策。"),
+        String(localized: "· 自动模式：只在你已接受的 Teams 会议进行中、电脑处于使用状态且你已入会并开启音频时才开始录音；关闭音频时暂停，离开会议后停止，最长时长可在设置里调整。录音结束后是否自动转录、纠错、生成纪要由你在设置里选择，默认只录音。日历只读取，不做修改。"),
+        String(localized: "· 请遵守当地法律和所在组织关于会议录音的规定，需要时提前告知参会人。"),
     ]
     static var riskText: String { riskLines.joined(separator: "\n") }
+    static var creditsText: String {
+        String(localized: "产品愿景") + "\n" + visionLines.joined(separator: "\n") + "\n\n" + String(localized: "企业隐私数据保护") + "\n" + privacyLines.joined(separator: "\n")
+            + "\n\n" + String(localized: "数据与风险说明") + "\n" + riskText
+    }
 }
 
 func fmt(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v) }
 
 /// A number field + stepper with a unit, e.g. 最长录音时长 [ 60 ] 分钟 ±.
 struct NumberRow: View {
-    let title: String
-    let unit: String
+    let title: LocalizedStringKey
+    let unit: LocalizedStringKey
     @Binding var value: Double
     let range: ClosedRange<Double>
     let step: Double
@@ -258,7 +282,7 @@ struct BatchSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("批量处理").font(.title2.bold())
-            Picker("", selection: $action) { ForEach(AppModel.BatchAction.allCases) { Text($0.rawValue).tag($0) } }
+            Picker("", selection: $action) { ForEach(AppModel.BatchAction.allCases) { Text($0.title).tag($0) } }
                 .pickerStyle(.segmented).labelsHidden()
                 .onChange(of: action) { _, _ in picked = [] }
             Text(hint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -288,7 +312,7 @@ struct BatchSheet: View {
             if action == .notes {
                 HStack {
                     ForEach(NoteKind.allCases) { k in
-                        Toggle(k.rawValue, isOn: Binding(get: { kinds.contains(k) }, set: { on in if on { kinds.insert(k) } else { kinds.remove(k) } }))
+                        Toggle(k.uiKindName, isOn: Binding(get: { kinds.contains(k) }, set: { on in if on { kinds.insert(k) } else { kinds.remove(k) } }))
                     }
                     Spacer()
                     Picker("格式", selection: $format) { ForEach(ExportFormat.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.frame(width: 160)
@@ -298,7 +322,7 @@ struct BatchSheet: View {
                 Text("已选 \(picked.count) 场").foregroundStyle(.secondary)
                 Spacer()
                 Button("取消", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("开始\(action.rawValue)") { start() }.keyboardShortcut(.defaultAction)
+                Button("开始\(action.title)") { start() }.keyboardShortcut(.defaultAction)
                     .disabled(picked.isEmpty || (action == .notes && kinds.isEmpty) || model.batch != nil)
             }
         }
@@ -308,9 +332,9 @@ struct BatchSheet: View {
 
     private var hint: String {
         switch action {
-        case .transcribe: return "按顺序一场接一场在本机转录（转录很占内存，所以不会同时进行），不需要联网。"
-        case .correct: return "一场一场检测纠错词。有需要确认的词时会弹框等你确认，确认后自动进行下一场；点「稍后再处理」会跳过这一场。"
-        case .notes: return "一场接一场生成纪要，类型和格式按下面的选择。只能选已经完成纠错的会议。"
+        case .transcribe: return String(localized: "按顺序一场接一场在本机转录（转录很占内存，所以不会同时进行），不需要联网。")
+        case .correct: return String(localized: "一场一场检测纠错词。有需要确认的词时会弹框等你确认，确认后自动进行下一场；点「稍后再处理」会跳过这一场。")
+        case .notes: return String(localized: "一场接一场生成纪要，类型和格式按下面的选择。只能选已经完成纠错的会议。")
         }
     }
 
@@ -330,7 +354,8 @@ struct BatchBanner: View {
         if let b = model.batch {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("\(b.action) \(b.index)/\(b.total)" + (b.current.isEmpty ? "" : " · 当前「\(b.current)」") + (b.skipped > 0 ? " · 已跳过 \(b.skipped)" : ""))
+                Text(verbatim: "\(b.action) \(b.index)/\(b.total)" + (b.current.isEmpty ? "" : String(localized: " · 当前「\(b.current)」"))
+                     + (b.skipped > 0 ? String(localized: " · 已跳过 \(b.skipped)") : ""))
                     .lineLimit(1)
                 Spacer()
                 Button("停止批量") { model.cancelBatch() }.help("不再处理后面的会议；正在进行的这一场可在卡片上「中断」")
@@ -345,7 +370,7 @@ struct BatchBanner: View {
 struct KeywordListEditor: View {
     @Binding var items: [KeywordItem]
     var counts: [String: Int]
-    let placeholder: String
+    let placeholder: LocalizedStringKey
     @State private var draft = ""
 
     var body: some View {
@@ -409,15 +434,15 @@ struct AutoModeBadge: View {
     }
 
     private func content(at now: Date) -> (String, String, Color, String) {
-        guard model.autoMode else { return ("hand.raised", "手动模式", .secondary, "自动模式未打开，可在 设置 →「录音与自动模式」打开") }
-        if let s = model.autoSession { return ("record.circle", "自动 · 正在录制「\(s.event.title)」", .red, "自动模式已开启，正在录制「\(s.event.title)」") }
-        guard CalendarReader.authorized else { return ("calendar.badge.exclamationmark", "自动 · 需要允许读取日历", .orange, "自动模式要读取 Mac 的「日历」才知道什么时候开会。请到 设置 →「录音与自动模式」点「允许读取日历」，按提示操作即可") }
+        guard model.autoMode else { return ("hand.raised", String(localized: "手动模式"), .secondary, String(localized: "自动模式未打开，可在 设置 →「录音与自动模式」打开")) }
+        if let s = model.autoSession { return ("record.circle", String(localized: "自动 · 正在录制「\(s.event.title)」"), .red, String(localized: "自动模式已开启，正在录制「\(s.event.title)」")) }
+        guard CalendarReader.authorized else { return ("calendar.badge.exclamationmark", String(localized: "自动 · 需要允许读取日历"), .orange, String(localized: "自动模式要读取 Mac 的「日历」才知道什么时候开会。请到 设置 →「录音与自动模式」点「允许读取日历」，按提示操作即可")) }
         if model.calendar.hasWorkCalendar() == false {
-            return ("calendar.badge.exclamationmark", "自动 · Mac 日历里还没有公司会议", .orange, "Mac 日历里没有找到公司 Exchange（Outlook）日历。请到 设置 →「录音与自动模式」查看添加方法")
+            return ("calendar.badge.exclamationmark", String(localized: "自动 · Mac 日历里还没有公司会议"), .orange, String(localized: "Mac 日历里没有找到公司 Exchange（Outlook）日历。请到 设置 →「录音与自动模式」查看添加方法"))
         }
-        guard let n = model.autoNext else { return ("calendar", "自动 · 未检测到符合条件的会议", .secondary, "未来 14 天内没有符合自动录音条件的 Teams 会议") }
-        return ("calendar.badge.clock", "自动 · \(Self.whenText(n.start, now: now))「\(n.title)」", .purple,
-                "自动模式已开启。下一场会自动录制的会议：\(n.title)，\(Self.beijing(n.start, withDate: true))（北京时间）开始")
+        guard let n = model.autoNext else { return ("calendar", String(localized: "自动 · 未检测到符合条件的会议"), .secondary, String(localized: "未来 14 天内没有符合自动录音条件的 Teams 会议")) }
+        return ("calendar.badge.clock", String(localized: "自动 · \(Self.whenText(n.start, now: now))「\(n.title)」"), .purple,
+                String(localized: "自动模式已开启。下一场会自动录制的会议：\(n.title)，\(Self.beijing(n.start, withDate: true))（北京时间）开始"))
     }
 
     static let bj = TimeZone(identifier: "Asia/Shanghai")!
@@ -426,9 +451,9 @@ struct AutoModeBadge: View {
     static func whenText(_ start: Date, now: Date) -> String {
         let mins = max(1, Int(ceil(start.timeIntervalSince(now) / 60)))
         var cal = Calendar(identifier: .gregorian); cal.timeZone = bj
-        if mins < 60 { return "\(mins) 分钟后" }
-        if cal.isDate(start, inSameDayAs: now) { return String(format: "%d 小时 %02d 分钟后", mins / 60, mins % 60) }
-        return "\(beijing(start, withDate: true)) 开始（北京时间）"
+        if mins < 60 { return String(localized: "\(mins) 分钟后") }
+        if cal.isDate(start, inSameDayAs: now) { return String(format: String(localized: "%d 小时 %02d 分钟后"), mins / 60, mins % 60) }
+        return String(localized: "\(beijing(start, withDate: true)) 开始（北京时间）")
     }
 
     static func beijing(_ d: Date, withDate: Bool) -> String {
@@ -446,14 +471,14 @@ struct CalendarGuide: View {
 
     var body: some View {
         if !CalendarReader.authorized {
-            box(title: CalendarReader.denied ? "EchoWise 还不能读取 Mac 的「日历」" : "允许 EchoWise 读取 Mac 的「日历」，自动模式才能工作",
+            box(title: CalendarReader.denied ? String(localized: "EchoWise 还不能读取 Mac 的「日历」") : String(localized: "允许 EchoWise 读取 Mac 的「日历」，自动模式才能工作"),
                 lines: CalendarReader.denied
-                    ? ["之前选了「不允许」，或升级后需要重新允许一次。",
-                       "1. 点下面「打开系统设置 → 日历」",
-                       "2. 找到 EchoWise，把开关打开（已经打开的话，先关掉再打开一次）",
-                       "3. 回到这里，状态会自动更新"]
-                    : ["EchoWise 只读取会议的标题、时间和参会人，用来判断什么时候自动录音，不会修改你的日历。",
-                       "点「允许读取日历」，在系统弹框里选「允许完全访问」即可。"]) {
+                    ? [String(localized: "之前选了「不允许」，或升级后需要重新允许一次。"),
+                       String(localized: "1. 点下面「打开系统设置 → 日历」"),
+                       String(localized: "2. 找到 EchoWise，把开关打开（已经打开的话，先关掉再打开一次）"),
+                       String(localized: "3. 回到这里，状态会自动更新")]
+                    : [String(localized: "EchoWise 只读取会议的标题、时间和参会人，用来判断什么时候自动录音，不会修改你的日历。"),
+                       String(localized: "点「允许读取日历」，在系统弹框里选「允许完全访问」即可。")]) {
                 if !CalendarReader.denied {
                     Button(asking ? "请在系统弹框里选择…" : "允许读取日历") {
                         asking = true
@@ -465,12 +490,12 @@ struct CalendarGuide: View {
                 }
             }
         } else if model.calendar.hasWorkCalendar() == false {
-            box(title: "Mac 日历里还没有公司会议",
-                lines: ["EchoWise 读取的是 Mac 自带的「日历」App，不直接连接 Outlook。把公司账户加到 Mac 日历一次即可（这一步不是给 EchoWise 授权）：",
-                        "1. 点下面「打开 互联网账户」",
-                        "2. 选「Microsoft Exchange」（或「Outlook.com」），用公司邮箱登录",
-                        "3. 只需勾选「日历」，几分钟后 Teams 会议就会出现在这里",
-                        "已经添加过但看不到会议：打开「日历」App，确认左侧公司日历已勾选。"]) {
+            box(title: String(localized: "Mac 日历里还没有公司会议"),
+                lines: [String(localized: "EchoWise 读取的是 Mac 自带的「日历」App，不直接连接 Outlook。把公司账户加到 Mac 日历一次即可（这一步不是给 EchoWise 授权）："),
+                        String(localized: "1. 点下面「打开 互联网账户」"),
+                        String(localized: "2. 选「Microsoft Exchange」（或「Outlook.com」），用公司邮箱登录"),
+                        String(localized: "3. 只需勾选「日历」，几分钟后 Teams 会议就会出现在这里"),
+                        String(localized: "已经添加过但看不到会议：打开「日历」App，确认左侧公司日历已勾选。")]) {
                 Button("打开 互联网账户") {
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Internet-Accounts-Settings.extension")!)
                 }

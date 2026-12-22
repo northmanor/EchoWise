@@ -89,7 +89,7 @@ public final class Recorder: NSObject, @unchecked Sendable {
                                        AVNumberOfChannelsKey: 1, AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue]
         let r = try AVAudioRecorder(url: url, settings: settings)
         r.isMeteringEnabled = true
-        guard r.record() else { throw PipelineError.transcription("无法开始录音（检查麦克风权限）") }
+        guard r.record() else { throw PipelineError.transcription(String(localized: "无法开始录音（检查麦克风权限）")) }
         recorder = r; self.url = url
     }
 

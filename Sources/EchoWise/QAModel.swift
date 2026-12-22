@@ -37,7 +37,7 @@ extension AppModel {
         item.goal = goal
         let id = item.id
         mutateQA(m.id, m) { $0.append(item) }
-        qaPhase[id] = files.isEmpty ? "正在回答…" : "正在读取附件…"
+        qaPhase[id] = files.isEmpty ? String(localized: "正在回答…") : String(localized: "正在读取附件…")
         Task { await runQA(m, id: id, newFiles: files) }
         return id
     }
@@ -46,7 +46,7 @@ extension AppModel {
         mutateQA(m.id, m) { items in
             if let i = items.firstIndex(where: { $0.id == item.id }) { items[i].answer = nil; items[i].error = nil; items[i].askedAt = Date(); items[i].answeredAt = nil }
         }
-        qaPhase[item.id] = "正在回答…"
+        qaPhase[item.id] = String(localized: "正在回答…")
         Task { await runQA(m, id: item.id, newFiles: []) }
     }
 
@@ -81,7 +81,7 @@ extension AppModel {
         // 修改并新增: which of this meeting's notes get a new version (the ones loaded; else the full version).
         var targets = item.scope.filter { $0 != .restored }
         if goal == .newVersion, targets.isEmpty { targets = askableKinds(m).contains(.full) ? [.full] : Array(askableKinds(m).prefix(1)) }
-        if goal == .newVersion, targets.isEmpty { return fail("这场会议还没有会议纪要完整版或精要，无法生成新版本。请先「生成纪要」。") }
+        if goal == .newVersion, targets.isEmpty { return fail(String(localized: "这场会议还没有会议纪要完整版或精要，无法生成新版本。请先「生成纪要」。")) }
         let kinds = editIntent ? NoteKind.allCases.filter { k in k != .restored && (item.scope.contains(k) || askableKinds(m).contains(k)) } : item.scope
         let notes = kinds.compactMap { k in readTextLossy(noteURL(m, k)).map { (k, $0) } }
         // Notes of other meetings ride along like attachments, labelled with their meeting.
@@ -93,21 +93,21 @@ extension AppModel {
             return (om.id == m.id ? "本会议的\(r.kind.rawValue)\(v)" : "会议「\(om.title)」（\(om.dateString)）的\(r.kind.rawValue)\(v)", Provenance.strip(t))
         }
         guard !notes.isEmpty || !others.isEmpty || !item.attachments.isEmpty else {
-            return fail("没有加载任何内容：请在输入框上方「加载」会议纪要完整版、精要，或项目文件夹里的文件。")
+            return fail(String(localized: "没有加载任何内容：请在输入框上方「加载」会议纪要完整版、精要，或项目文件夹里的文件。"))
         }
         // 2. Ask the model.
-        qaPhase[id] = "正在回答…"
+        qaPhase[id] = String(localized: "正在回答…")
         do {
             var p = try makeProvider(for: m.id)
             if !item.model.isEmpty { p.model = item.model }   // the model picked in the chat box
-            guard await ensureConsent(p) else { return fail("你取消了发送到外部服务。") }
+            guard await ensureConsent(p) else { return fail(String(localized: "你取消了发送到外部服务。")) }
             let texts = item.attachments.map { ($0.fileName, QAStore.text(of: $0, in: m)) } + others
             let cur = meetings.first { $0.id == m.id } ?? m
             if goal == .newVersion {
                 var summaries: [String] = [], made: [QANoteVersion] = []
                 for k in targets {
                     guard let currentText = readTextLossy(noteURL(cur, k)) else { continue }
-                    qaPhase[id] = "正在生成「\(k.rawValue)」新版本…"
+                    qaPhase[id] = String(localized: "正在生成「\(k.uiKindName)」新版本…")
                     let (sum, md) = try await QAService(provider: p).newVersion(item, kind: k, current: currentText, notes: notes,
                         attachmentTexts: texts, history: qa[m.id] ?? [], title: cur.title, date: cur.dateString)
                     let n = try await addNoteVersion(cur, k, markdown: md, model: item.model)
@@ -131,7 +131,7 @@ extension AppModel {
             if goal == .chat { edits = [] }
             var changes: [QANoteChange]? = nil
             if !edits.isEmpty {
-                qaPhase[id] = "正在更新纪要…"
+                qaPhase[id] = String(localized: "正在更新纪要…")
                 changes = await applyQAEdits(cur, itemID: id, edits: edits, scope: notes.map(\.0))
             }
             qaPhase[id] = nil

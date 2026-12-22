@@ -50,11 +50,11 @@ struct MeetingChatPanel: View {
             ScrollView {
                 LazyVStack(spacing: 2) {
                     if newChat || conversations.isEmpty {
-                        row(title: "新对话", meta: "在右下方输入第一条消息", active: true, pending: false).onTapGesture {}
+                        row(title: String(localized: "新对话"), meta: String(localized: "在右下方输入第一条消息"), active: true, pending: false).onTapGesture {}
                     }
                     ForEach(conversations) { c in
                         let ts = turns(c)
-                        row(title: c.question, meta: "\(ts.count) 条 · " + Self.time.string(from: last(c)),
+                        row(title: c.question, meta: String(localized: "\(ts.count) 条 · \(Self.time.string(from: last(c)))"),
                             active: !newChat && c.id == current?.id, pending: ts.contains(where: \.isPending), failed: ts.last?.error != nil)
                             .onTapGesture { selected = c.id; newChat = false }
                             .contextMenu {
@@ -197,14 +197,20 @@ struct ChatMessageView: View {
         } message: { Text(isRoot ? "这个对话的全部消息和附件都会删除。" : "这条消息、它的回答和附件会删除。") }
     }
 
+    private func chipLabel(_ o: QANoteRef) -> String {
+        let k = o.kind == .full ? String(localized: "完整版") : String(localized: "精要")
+        let v = o.version.map { " v\($0)" } ?? ""
+        return o.meetingID == meeting.id ? String(localized: "本会议·\(k)\(v)") : String(localized: "《\(o.title)》\(k)\(v)")
+    }
+
     /// What this message loaded (notes, other meetings, files), as small chips under it.
     private var loaded: some View {
-        let chips = item.scope.map { ($0 == .full ? "本会议·完整版" : "本会议·精要", "doc.text") }
+        let chips = item.scope.map { ($0 == .full ? String(localized: "本会议·完整版") : String(localized: "本会议·精要"), "doc.text") }
             + (item.otherNotes ?? []).map { o in
-                ((o.meetingID == meeting.id ? "本会议·" : "《\(o.title)》") + (o.kind == .full ? "完整版" : "精要") + (o.version.map { " v\($0)" } ?? ""), "doc.on.doc")
+                (chipLabel(o), "doc.on.doc")
             }
             + (item.goal.map { $0 == .chat ? [] : [($0.title, "target")] } ?? [])
-            + item.attachments.map { ($0.fileName + ($0.truncated ? "（已截取）" : ""), $0.symbol) }
+            + item.attachments.map { ($0.truncated ? String(localized: "\($0.fileName)（已截取）") : $0.fileName, $0.symbol) }
         return FlowRow(chips.map { "\($0.1)|\($0.0)" }) { c in
             let parts = c.split(separator: "|", maxSplits: 1).map(String.init)
             Label(parts.count > 1 ? parts[1] : c, systemImage: parts[0]).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
@@ -217,7 +223,7 @@ struct ChatMessageView: View {
         if item.isPending {
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 VStack(alignment: .leading, spacing: 6) {
-                    ThinkingPlaceholder(phase: model.qaPhase[item.id] ?? "正在回答…")
+                    ThinkingPlaceholder(phase: model.qaPhase[item.id] ?? String(localized: "正在回答…"))
                     Text("\(item.model) · 已等待 \(Int(ctx.date.timeIntervalSince(item.askedAt))) 秒").font(.caption2).foregroundStyle(.tertiary).monospacedDigit()
                 }
             }
@@ -251,7 +257,7 @@ struct ChatMessageView: View {
                     HStack(spacing: 8) {
                         ForEach(vs, id: \.self) { v in
                             Button { model.openNoteVersion(meeting, v.kind, v.version) } label: {
-                                Label("查看「\(v.kind.rawValue)」v\(v.version)", systemImage: "doc.badge.plus")
+                                Label("查看「\(v.kind.uiKindName)」v\(v.version)", systemImage: "doc.badge.plus")
                             }.buttonStyle(.bordered).controlSize(.small)
                         }
                     }
@@ -277,9 +283,9 @@ struct ChatMessageView: View {
     /// 「DeepSeek · deepseek-flash · 用时 12.4 秒 · 11-16 16:40」
     private var meta: String {
         var parts: [String] = []
-        let m = item.model == "auto" ? "自动（auto）" : item.model
+        let m = item.model == "auto" ? String(localized: "自动（auto）") : item.model
         parts.append([item.vendor, m.isEmpty ? nil : m].compactMap { $0 }.joined(separator: " · "))
-        if let e = item.elapsed { parts.append(e < 60 ? String(format: "用时 %.1f 秒", e) : "用时 \(Int(e) / 60) 分 \(Int(e) % 60) 秒") }
+        if let e = item.elapsed { parts.append(e < 60 ? String(format: String(localized: "用时 %.1f 秒"), e) : String(localized: "用时 \(Int(e) / 60) 分 \(Int(e) % 60) 秒")) }
         if let d = item.answeredAt { parts.append(MeetingChatPanel.time.string(from: d)) }
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
@@ -376,15 +382,15 @@ struct ChatComposer: View {
     }
 
     private func currentLabel(_ k: NoteKind) -> String {
-        let base = k == .full ? "本会议·完整版" : "本会议·精要"
+        let base = k == .full ? String(localized: "本会议·完整版") : String(localized: "本会议·精要")
         let n = NoteVersions.current(meeting, k)
-        return n > 1 ? "\(base) v\(n)（当前）" : base
+        return n > 1 ? String(localized: "\(base) v\(n)（当前）") : base
     }
 
     private func refLabel(_ o: QANoteRef) -> String {
-        let k = o.kind == .full ? "完整版" : "精要"
+        let k = o.kind == .full ? String(localized: "完整版") : String(localized: "精要")
         let v = o.version.map { " v\($0)" } ?? ""
-        return o.meetingID == meeting.id ? "本会议·\(k)\(v)" : "《\(o.title)》\(k)\(v)"
+        return o.meetingID == meeting.id ? String(localized: "本会议·\(k)\(v)") : String(localized: "《\(o.title)》\(k)\(v)")
     }
 
     private func chip(_ title: String, _ icon: String, remove: @escaping () -> Void) -> some View {
@@ -412,7 +418,7 @@ struct ChatComposer: View {
                     ForEach(older, id: \.self) { k in
                         ForEach(1..<NoteVersions.current(meeting, k), id: \.self) { n in
                             let ref = QANoteRef(meetingID: meeting.id, title: meeting.title, kind: k, version: n)
-                            Button("\(k.rawValue) v\(n)") { if !others.contains(ref) { others.append(ref) } }.disabled(others.contains(ref))
+                            Button("\(k.uiKindName) v\(n)") { if !others.contains(ref) { others.append(ref) } }.disabled(others.contains(ref))
                         }
                     }
                 }
@@ -423,7 +429,7 @@ struct ChatComposer: View {
                     Menu("\(o.dateString) \(o.title)") {
                         ForEach(model.askableKinds(o).sorted { $0 == .full && $1 != .full }, id: \.self) { k in
                             let ref = QANoteRef(meetingID: o.id, title: o.title, kind: k)
-                            Button(k.rawValue) { if !others.contains(ref) { others.append(ref) } }.disabled(others.contains(ref))
+                            Button(k.uiKindName) { if !others.contains(ref) { others.append(ref) } }.disabled(others.contains(ref))
                         }
                     }
                 }
@@ -439,7 +445,7 @@ struct ChatComposer: View {
 
     private var modelMenu: some View {
         let def = model.provider.model
-        let label = chosenModel.isEmpty || chosenModel == def ? "\(model.vendorName) · \(display(def))（默认）" : "\(model.vendorName) · \(display(chosenModel))"
+        let label = chosenModel.isEmpty || chosenModel == def ? String(localized: "\(model.vendorName) · \(display(def))（默认）") : "\(model.vendorName) · \(display(chosenModel))"
         return Menu {
             Button("使用设置里的模型：\(display(def))") { chosenModel = "" }
             if !model.chatModels.isEmpty {
@@ -458,7 +464,7 @@ struct ChatComposer: View {
             .onAppear { if model.chatModels.isEmpty { refreshModels() } }
     }
 
-    private func display(_ m: String) -> String { m == "auto" ? "自动（auto）" : m }
+    private func display(_ m: String) -> String { m == "auto" ? String(localized: "自动（auto）") : m }
 
     private func refreshModels() {
         loadingModels = true
@@ -472,7 +478,7 @@ struct ChatComposer: View {
         let ok = urls.filter { AttachmentReader.kind(of: $0) != nil }
         let bad = urls.filter { AttachmentReader.kind(of: $0) == nil }.map(\.lastPathComponent)
         for u in ok where !files.contains(u) { files.append(u) }
-        rejected = bad.isEmpty ? nil : "不支持这些文件：\(bad.joined(separator: "、"))（支持文本、Markdown、Word、PDF、图片）"
+        rejected = bad.isEmpty ? nil : String(localized: "不支持这些文件：\(bad.joined(separator: "、"))（支持文本、Markdown、Word、PDF、图片）")
     }
 
     private func pick(at dir: URL?) {
@@ -480,7 +486,7 @@ struct ChatComposer: View {
         p.allowsMultipleSelection = true; p.canChooseDirectories = false
         p.allowedContentTypes = AttachmentReader.supportedExts.compactMap { UTType(filenameExtension: $0) }
         if let dir { p.directoryURL = dir }
-        p.prompt = "加载"
+        p.prompt = String(localized: "加载")
         if p.runModal() == .OK { add(p.urls) }
     }
 }

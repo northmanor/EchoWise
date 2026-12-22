@@ -29,7 +29,7 @@ extension AppModel {
     func setAutoMode(_ on: Bool) async {
         if on, !CalendarReader.authorized {
             guard await calendar.requestAccess() else {
-                errorMessage = "EchoWise 没有读取日历的权限，自动模式无法开启。\n请到 系统设置 → 隐私与安全性 → 日历，允许 EchoWise 访问（完全访问），再回来打开。"
+                errorMessage = String(localized: "EchoWise 没有读取日历的权限，自动模式无法开启。\n请到 系统设置 → 隐私与安全性 → 日历，允许 EchoWise 访问（完全访问），再回来打开。")
                 autoMode = false
                 return
             }
@@ -51,14 +51,15 @@ extension AppModel {
     }
 
     /// Pause / resume the live recording on behalf of 自动模式 (a pause you made yourself is never undone).
+    private static var mutedNote: String { String(localized: "提示：Teams 已关闭音频，录音自动暂停；重新开启音频后会自动继续。") }
     private func setRecordingPaused(_ on: Bool) {
         guard let id = recordingID, var m = meetings.first(where: { $0.id == id }) else { return }
         if on, m.status == .recording {
             recorder.pause(); systemCapture.paused = true; m.status = .paused
-            m.error = "提示：Teams 已关闭音频，录音自动暂停；重新开启音频后会自动继续。"
+            m.error = Self.mutedNote
         } else if !on, m.status == .paused {
             recorder.resume(); systemCapture.paused = false; m.status = .recording
-            if m.error?.hasPrefix("提示：Teams 已关闭音频") == true { m.error = nil }
+            if m.error == Self.mutedNote || m.error?.hasPrefix("提示：Teams 已关闭音频") == true { m.error = nil }
         } else { return }
         update(m)
     }
@@ -88,15 +89,15 @@ extension AppModel {
         var blocked: [String: String] = [:]
         for m in today {
             blocked[m.id] = AutoRecordRules.reason(m, cfg, days: days)
-                ?? (rejoinWatch[m.id] != nil ? "已停止录音，退出并重新入会后会再次录制"
-                    : autoHandled.contains(m.id) && autoSession?.event.id != m.id ? "已处理过" : nil)
+                ?? (rejoinWatch[m.id] != nil ? String(localized: "已停止录音，退出并重新入会后会再次录制")
+                    : autoHandled.contains(m.id) && autoSession?.event.id != m.id ? String(localized: "已处理过") : nil)
         }
         autoNext = autoUpcoming.filter { m in
             m.start > now && !m.allDay && !autoHandled.contains(m.id) && AutoRecordRules.reason(m, cfg, days: days) == nil
         }.min { $0.start < $1.start }
         let key = AutoRecordRules.dayKey(now)
-        let dayNote: String? = days.rest.contains(key) ? "今天是法定节假日" : days.work.contains(key) ? "今天是调休上班日"
-            : Calendar.current.isDateInWeekend(now) ? "今天是周末" : nil
+        let dayNote: String? = days.rest.contains(key) ? String(localized: "今天是法定节假日") : days.work.contains(key) ? String(localized: "今天是调休上班日")
+            : Calendar.current.isDateInWeekend(now) ? String(localized: "今天是周末") : nil
 
         // Joined = in THIS meeting with audio, held for AutoRecordRules.joinChecks checks in a row.
         let live = events.filter { AutoRecordRules.eligible($0, at: now, cfg) }
@@ -132,7 +133,7 @@ extension AppModel {
                 let id = s.meetingID
                 stopRecording(runPipeline: true)
                 rejoinWatch[s.event.id] = nil
-                edit(id) { $0.error = "提示：下一场会议「\(next.title)」已开始，自动录音已停止并切换到下一场。\(self.followNote(cfg))" }
+                edit(id) { $0.error = String(localized: "提示：下一场会议「\(next.title)」已开始，自动录音已停止并切换到下一场。\(self.followNote(cfg))") }
                 await startAuto(next, now: now)
                 return
             }
@@ -161,17 +162,17 @@ extension AppModel {
                 stopRecording(runPipeline: false)
                 rejoinWatch[s.event.id] = nil   // the pending part handles the rejoin (merged into this meeting)
                 autoPending = AutoPending(meetingID: id, event: s.event, leftAt: now)
-                edit(id) { $0.error = "提示：检测到你已离开 Teams 会议，录音已停止。会议结束前重新入会会自动接着录，并合并到这场会议。" }
+                edit(id) { $0.error = String(localized: "提示：检测到你已离开 Teams 会议，录音已停止。会议结束前重新入会会自动接着录，并合并到这场会议。") }
             case .stop(let r):
                 let id = s.meetingID
                 let why: String = switch r {
-                case .maxDuration: "已录满 \(Int(cfg.maxMinutes)) 分钟（退出并重新入会会再录一段）"
-                case .leftMeeting: "检测到你已离开 Teams 会议"
-                case .meetingOver: "会议时间已结束且 Teams 未开启音频"
+                case .maxDuration: String(localized: "已录满 \(Int(cfg.maxMinutes)) 分钟（退出并重新入会会再录一段）")
+                case .leftMeeting: String(localized: "检测到你已离开 Teams 会议")
+                case .meetingOver: String(localized: "会议时间已结束且 Teams 未开启音频")
                 }
                 stopRecording(runPipeline: true)
                 if r != .maxDuration { rejoinWatch[s.event.id] = nil }
-                edit(id) { $0.error = "提示：\(why)，自动录音已停止。\(self.followNote(cfg))" }
+                edit(id) { $0.error = String(localized: "提示：\(why)，自动录音已停止。\(self.followNote(cfg))") }
             }
             return
         }
@@ -215,7 +216,7 @@ extension AppModel {
     }
 
     private func followNote(_ cfg: AutoRecordConfig) -> String {
-        cfg.followUp == .recordOnly ? "转录、纠错和生成纪要请手动执行。" : "接下来自动执行：\(cfg.followUp.title)。"
+        cfg.followUp == .recordOnly ? String(localized: "转录、纠错和生成纪要请手动执行。") : String(localized: "接下来自动执行：\(cfg.followUp.title)。")
     }
 
     /// A meeting you left is over: run the follow-up steps once, on the merged recording.
@@ -224,7 +225,8 @@ extension AppModel {
         autoPending = nil
         guard let m = meetings.first(where: { $0.id == p.meetingID }) else { return }
         let parts = m.parts ?? 1
-        edit(m.id) { $0.error = "提示：会议已结束\(parts > 1 ? "，\(parts) 段录音已合并为一条" : "")。\(self.followNote(self.autoConfig))" }
+        let merged = parts > 1 ? String(localized: "，\(parts) 段录音已合并为一条") : ""
+        edit(m.id) { $0.error = String(localized: "提示：会议已结束\(merged)。\(self.followNote(self.autoConfig))") }
         guard let last = m.autoFollowUp.flatMap(AutoFollowUp.init(rawValue:))?.lastStep else { return }
         let id = m.id
         Task { [weak self] in
@@ -241,17 +243,10 @@ extension AppModel {
         return (KeywordSuggester.whitelist(from: ms, excluding: cfg.whitelist), KeywordSuggester.blacklist(from: ms, excluding: cfg.blacklist))
     }
 
-    /// Share of meetings EchoWise started on its own (自动模式), for the toolbar.
-    var autoShare: Int? {
-        let ms = visibleMeetings
-        guard !ms.isEmpty else { return nil }
-        return Int((Double(ms.filter { $0.autoRecorded == true }.count) / Double(ms.count) * 100).rounded())
-    }
-
     private func notifyAutoStart(_ title: String, again: Bool = false) {
         let c = UNMutableNotificationContent()
-        c.title = again ? "EchoWise 已继续录音（重新入会）" : "EchoWise 已自动开始录音"
-        c.body = "「\(title)」：最长 \(Int(autoConfig.maxMinutes)) 分钟；关闭音频时暂停，离开会议后自动停止。可在 EchoWise 里随时结束或放弃。"
+        c.title = again ? String(localized: "EchoWise 已继续录音（重新入会）") : String(localized: "EchoWise 已自动开始录音")
+        c.body = String(localized: "「\(title)」：最长 \(Int(autoConfig.maxMinutes)) 分钟；关闭音频时暂停，离开会议后自动停止。可在 EchoWise 里随时结束或放弃。")
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
     }
 }
@@ -262,18 +257,26 @@ extension AppModel {
     enum BatchAction: String, CaseIterable, Identifiable {
         case transcribe = "批量转录", correct = "批量纠错", notes = "批量生成纪要"
         var id: String { rawValue }
+        /// Shown to the user; the raw value stays the stable id.
+        var title: String {
+            switch self {
+            case .transcribe: String(localized: "批量转录")
+            case .correct: String(localized: "批量纠错")
+            case .notes: String(localized: "批量生成纪要")
+            }
+        }
         var step: PipelineStep { switch self { case .transcribe: .transcribe; case .correct: .correct; case .notes: .notes } }
     }
 
     /// Can this meeting take part in the batch? nil = yes, else why not.
     func batchBlocker(_ m: Meeting, _ a: BatchAction) -> String? {
-        if m.id == recordingID { return "正在录音" }
-        if busy[m.id] != nil { return "有步骤正在运行" }
-        if m.projectPath == nil { return "没有所属项目" }
+        if m.id == recordingID { return String(localized: "正在录音") }
+        if busy[m.id] != nil { return String(localized: "有步骤正在运行") }
+        if m.projectPath == nil { return String(localized: "没有所属项目") }
         switch a {
         case .transcribe: return nil
-        case .correct: return FileManager.default.fileExists(atPath: m.rawTextURL.path) ? nil : "还没有转录"
-        case .notes: return FileManager.default.fileExists(atPath: m.correctedURL.path) ? nil : "还没有完成纠错"
+        case .correct: return FileManager.default.fileExists(atPath: m.rawTextURL.path) ? nil : String(localized: "还没有转录")
+        case .notes: return FileManager.default.fileExists(atPath: m.correctedURL.path) ? nil : String(localized: "还没有完成纠错")
         }
     }
 
@@ -281,7 +284,7 @@ extension AppModel {
     /// (确认 → next meeting; 稍后再处理 → skip to the next).
     func runBatch(_ a: BatchAction, ids: [String], kinds: [NoteKind] = [], format: ExportFormat = .md) {
         guard batch == nil, !ids.isEmpty else { return }
-        batch = BatchState(action: a.rawValue, total: ids.count)
+        batch = BatchState(action: a.title, total: ids.count)
         batchTask = Task { [weak self] in
             for (i, id) in ids.enumerated() {
                 guard let self, !Task.isCancelled else { break }

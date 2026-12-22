@@ -67,7 +67,7 @@ struct LoadingProgressView: View {
     var body: some View {
         VStack(spacing: 10) {
             ProgressView(value: progress).progressViewStyle(.linear).frame(width: 280).tint(.accentColor)
-            Text("\(label) \(Int((progress * 100).rounded()))%").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+            Text("\(uiBusyLabel(label)) \(Int((progress * 100).rounded()))%").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

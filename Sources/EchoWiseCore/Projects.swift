@@ -14,10 +14,10 @@ public enum ProjectSetup {
         case emptyName, noFolder, alreadyProject(String), notFolder
         public var errorDescription: String? {
             switch self {
-            case .emptyName: return "请输入项目名称"
-            case .noFolder: return "请选择项目所在的文件夹"
-            case .alreadyProject(let n): return "这个文件夹已经是项目「\(n)」了"
-            case .notFolder: return "所选位置不是文件夹"
+            case .emptyName: return String(localized: "请输入项目名称")
+            case .noFolder: return String(localized: "请选择项目所在的文件夹")
+            case .alreadyProject(let n): return String(localized: "这个文件夹已经是项目「\(n)」了")
+            case .notFolder: return String(localized: "所选位置不是文件夹")
             }
         }
     }

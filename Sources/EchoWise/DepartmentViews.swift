@@ -1,7 +1,7 @@
 import EchoWiseCore
 import SwiftUI
 
-/// 参会部门: a list kept in Settings; each meeting picks one (any time, any status); the sidebar can filter by it.
+/// 标签 (formerly 参会部门): a list kept in Settings; each meeting picks one (any time, any status); the sidebar can filter by it.
 extension AppModel {
     static let departmentsKey = "departments"
     static let defaultDepartments: [String] = []
@@ -47,8 +47,8 @@ struct DepartmentMenuItems: View {
         }
         if let c = cur, !model.departments.contains(c) { Text("\(c)（已不在列表中）") }
         Divider()
-        Button("不指定部门") { model.setDepartment(meeting, nil) }.disabled(cur == nil)
-        SettingsLink { Text("编辑部门列表…") }
+        Button("不指定标签") { model.setDepartment(meeting, nil) }.disabled(cur == nil)
+        SettingsLink { Text("编辑标签列表…") }
     }
 }
 
@@ -59,45 +59,45 @@ struct DepartmentBadge: View {
     var body: some View {
         let d = model.meetings.first { $0.id == meeting.id }?.department
         Menu { DepartmentMenuItems(meeting: meeting) } label: {
-            Label(d ?? "参会部门", systemImage: "building.2").font(.caption)
+            Label(d ?? String(localized: "标签"), systemImage: "bookmark").font(.caption)
                 .foregroundStyle(d == nil ? Color.secondary : Color.teal)
         }
         .menuStyle(.borderlessButton).fixedSize()
-        .help(d.map { "参会的主要部门：\($0)（点击修改）" } ?? "设置这场会议参会的主要部门，方便以后按部门筛选")
+        .help(d.map { String(localized: "标签：\($0)（点击修改）") } ?? String(localized: "给这场会议选一个标签（例如团队、客户、项目阶段），方便以后按标签筛选"))
     }
 }
 
-/// 设置 → 纪要默认 → 参会部门.
+/// 设置 → 纪要默认 → 标签列表.
 struct DepartmentSettingsSection: View {
     @EnvironmentObject var model: AppModel
     @State private var newName = ""
     @State private var renaming: String?
     @State private var renameText = ""
     var body: some View {
-        Section("参会部门") {
+        Section("标签列表") {
             ForEach(model.departments, id: \.self) { d in
                 HStack {
-                    Image(systemName: "building.2").foregroundStyle(.teal)
+                    Image(systemName: "bookmark").foregroundStyle(.teal)
                     Text(d)
                     Text("\(model.departmentCount(d)) 场").font(.caption).foregroundStyle(.secondary)
                     Spacer()
                     Button { renameText = d; renaming = d } label: { Image(systemName: "pencil") }.buttonStyle(.borderless).help("重命名")
                     Button { model.departments = model.departments.filter { $0 != d } } label: { Image(systemName: "minus.circle") }
-                        .buttonStyle(.borderless).help("从列表移除（已设置这个部门的会议保持不变）")
+                        .buttonStyle(.borderless).help("从列表移除（已选了这个标签的会议保持不变）")
                 }
             }
             HStack {
-                TextField("新部门名称，回车添加", text: $newName).onSubmit(add)
+                TextField("新标签名称，回车添加", text: $newName).onSubmit(add)
                 Button("添加", action: add).disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-            Text("在会议详情页右上角或左侧会议右键「参会部门」里选择，一场会议选一个部门；左侧列表底部可以按部门筛选会议。")
+            Text("在会议详情页右上角或左侧会议右键「标签」里选择，一场会议选一个标签；左侧列表底部可以按标签筛选会议。")
                 .font(.caption).foregroundStyle(.secondary)
         }
-        .alert("重命名部门", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField("部门名称", text: $renameText)
+        .alert("重命名标签", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("标签名称", text: $renameText)
             Button("保存") { if let o = renaming { model.renameDepartment(o, to: renameText) }; renaming = nil }
             Button("取消", role: .cancel) { renaming = nil }
-        } message: { Text("已设置这个部门的会议会一起改名。") }
+        } message: { Text("已选了这个标签的会议会一起改名。") }
     }
     private func add() { model.departments = model.departments + [newName]; newName = "" }
 }
