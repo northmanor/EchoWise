@@ -1,0 +1,89 @@
+# ============================================================
+# EchoWise .gitignore
+# ============================================================
+
+# --- Swift / SwiftPM build output ---
+.build/
+.swiftpm/
+Package.resolved.bak
+*.o
+*.d
+*.swiftmodule
+*.swiftdoc
+DerivedData/
+
+# --- App bundles and release packages (built by scripts/) ---
+dist/
+*.app/
+*.dmg
+*.zip
+*.pkg
+
+# --- Bundled transcription engine (rebuilt by scripts/build_whisper.sh) ---
+Vendor/
+whisper.cpp/
+
+# --- Transcription models (downloaded in the app, ~1.6 GB) ---
+*.bin
+*.gguf
+models/
+
+# --- Private meeting content: never commit ---
+*.m4a
+*.wav
+*.mp3
+*.aac
+*.caf
+*.srt
+*.vtt
+raw.json
+qa.json
+decision_log.jsonl
+glossary.json
+问答记录.md
+meetings/
+# work documents attached to meetings
+*.xlsx
+*.xls
+*.docx
+*.doc
+*.pptx
+
+# --- Secrets / local credentials ---
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.mobileprovision
+*.provisionprofile
+*token*.txt
+secrets/
+
+# --- Xcode (if the package is opened in Xcode) ---
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+
+# --- macOS ---
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+.Spotlight-V100
+.Trashes
+
+# --- Editors / tools ---
+.vscode/
+.idea/
+*.swp
+*~
+.kiro/
+.cursor/
+.claude/
+
+# --- Python helpers ---
+__pycache__/
+*.pyc

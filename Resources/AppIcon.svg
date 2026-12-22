@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- iNotes app icon: a fountain pen sweeping a stroke of ink across warm paper (macOS squircle, 824pt body). -->
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFCF4"/>
+      <stop offset="0.55" stop-color="#F6EBD6"/>
+      <stop offset="1" stop-color="#E7D3B0"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.32" cy="0.25" r="0.75">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ink" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#1B2A55" stop-opacity="0.85"/>
+      <stop offset="0.45" stop-color="#121B3A"/>
+      <stop offset="1" stop-color="#0A1026"/>
+    </linearGradient>
+    <linearGradient id="wash" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2B4C9B" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#2B4C9B" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#2B4C9B" stop-opacity="0.05"/>
+    </linearGradient>
+    <linearGradient id="barrel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5B8CFF"/>
+      <stop offset="0.45" stop-color="#2A5BE0"/>
+      <stop offset="1" stop-color="#173A9E"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE7A3"/>
+      <stop offset="0.5" stop-color="#E2B24B"/>
+      <stop offset="1" stop-color="#A9781F"/>
+    </linearGradient>
+    <linearGradient id="grip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3A4166"/>
+      <stop offset="1" stop-color="#151A33"/>
+    </linearGradient>
+    <filter id="drop" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#5A3E12" flood-opacity="0.28"/>
+    </filter>
+    <filter id="iconShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000" flood-opacity="0.25"/>
+    </filter>
+    <clipPath id="body"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+  </defs>
+
+  <!-- squircle body -->
+  <g filter="url(#iconShadow)">
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#paper)"/>
+  </g>
+  <g clip-path="url(#body)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#glow)"/>
+    <!-- faint ruled lines: a notebook page -->
+    <g stroke="#C9B48E" stroke-opacity="0.35" stroke-width="3">
+      <line x1="100" y1="330" x2="924" y2="330"/>
+      <line x1="100" y1="430" x2="924" y2="430"/>
+      <line x1="100" y1="830" x2="924" y2="830"/>
+    </g>
+
+    <!-- ink wash halo behind the stroke -->
+    <path d="M150 760 C 300 640, 470 760, 640 600 L 660 640 C 500 800, 300 720, 170 820 Z" fill="url(#wash)"/>
+
+    <!-- main calligraphic stroke, flowing from the nib down-left -->
+    <path d="M612 598
+             C 548 650, 470 702, 380 712
+             C 300 721, 248 694, 196 728
+             C 236 776, 318 800, 404 780
+             C 498 758, 566 690, 624 610 Z" fill="url(#ink)"/>
+    <!-- flourish loop -->
+    <path d="M300 760 C 240 815, 280 870, 360 846 C 410 830, 430 800, 470 790
+             C 440 822, 400 858, 352 868 C 268 884, 230 820, 300 760 Z" fill="#121B3A" fill-opacity="0.9"/>
+    <!-- splatter -->
+    <g fill="#121B3A">
+      <circle cx="262" cy="660" r="14"/>
+      <circle cx="226" cy="690" r="7"/>
+      <circle cx="318" cy="640" r="6"/>
+      <circle cx="520" cy="806" r="11"/>
+      <circle cx="560" cy="780" r="6"/>
+      <circle cx="478" cy="846" r="5"/>
+      <circle cx="660" cy="660" r="8"/>
+      <circle cx="690" cy="636" r="4"/>
+    </g>
+    <!-- wet highlight on the stroke -->
+    <path d="M560 646 C 500 690, 440 714, 390 722" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="7" fill="none" stroke-linecap="round"/>
+  </g>
+
+  <!-- fountain pen, tip touching the start of the stroke -->
+  <g transform="translate(612 598) rotate(-52)" filter="url(#drop)">
+    <!-- barrel with rounded end -->
+    <rect x="208" y="-50" width="252" height="100" rx="50" fill="url(#barrel)"/>
+    <rect x="236" y="-38" width="200" height="18" rx="9" fill="#FFFFFF" fill-opacity="0.28"/>
+    <!-- clip -->
+    <rect x="300" y="-60" width="150" height="16" rx="8" fill="url(#gold)"/>
+    <!-- gold band -->
+    <rect x="196" y="-52" width="26" height="104" rx="6" fill="url(#gold)"/>
+    <!-- grip -->
+    <path d="M118 -40 L 200 -48 L 200 48 L 118 40 Z" fill="url(#grip)"/>
+    <!-- nib -->
+    <path d="M0 0 C 36 -10, 78 -36, 124 -42 L 124 42 C 78 36, 36 10, 0 0 Z" fill="url(#gold)"/>
+    <path d="M6 0 L 84 0" stroke="#6B4A10" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="88" cy="0" r="7" fill="#6B4A10"/>
+    <path d="M30 -9 C 60 -20, 90 -30, 118 -34" stroke="#FFF4CF" stroke-opacity="0.7" stroke-width="4" fill="none" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -1,0 +1,19 @@
+# Release History
+
+**English** | [中文](CHANGELOG.md)
+
+## 0.01 (2026-12-22)
+- Bilingual UI (Simplified Chinese / English): switch in Settings → About (or on the setup assistant's welcome page) between Follow System / 简体中文 / English. The app name stays EchoWise.
+- Redesigned setup assistant: highlights that your data stays on this Mac, makes permission requests clearer, and lets you enter a custom enterprise LLM service right in the assistant.
+- "Department" is now "Tags": tag meetings and filter by tag. The former color tag menu is now "Color Tags…".
+- About now shows the product vision and a privacy statement.
+- Removed the "Account Type" setting and the auto-record "Recording Ratio" setting for a simpler interface.
+- Fix: launching no longer scans project folders (e.g. OneDrive) to measure storage, so macOS no longer prompts for OneDrive access at startup; storage is measured only when you open "Clear History".
+- First open-source release: EchoWise, the offline meeting assistant that learns your vocabulary.
+- Recording (mic + system audio), on-device offline transcription (whisper.cpp), correction glossary, meeting notes (Full / Brief), Q&A over notes, bilingual translation, export to md / txt / docx.
+- Auto mode: reads accepted Teams meetings from the Mac Calendar, records automatically when you join, then transcribes, corrects and generates notes after the meeting.
+- The correction glossary gets more accurate with use: spellings you confirm and typos you fix while editing are remembered. The glossary is stored only on this Mac.
+- Choose your LLM: built-in DeepSeek, OpenAI and local Ollama, plus any number of custom, individually named OpenAI-compatible services.
+- Upgrading from iNotes: app data, settings and Keychain keys are migrated automatically on first launch.
+- One-line install (`install.sh`): downloads the latest release, verifies SHA-256 and installs into Applications, with no "unidentified developer" warning.
+- One-click in-app updates: checks GitHub Releases (automatically once a day, can be turned off), downloads, verifies, replaces and relaunches; can still update from a local folder when GitHub is unreachable.
