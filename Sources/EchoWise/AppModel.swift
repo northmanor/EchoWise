@@ -28,6 +28,10 @@ final class AppModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var pendingSuspects: (meetingID: String, items: [Suspect])?
     @Published var consentRequest: ConsentRequest?
+    /// The 转录语言 confirmation on screen (TranscriptLanguageSheet), and the meetings waiting for theirs.
+    @Published var languageAsk: LanguageAsk?
+    var languageQueue: [LanguageAsk] = []
+    var languageDetectTask: Task<Void, Never>?
     /// Q&A over the notes, loaded lazily per meeting (meeting id -> pairs, oldest first).
     @Published var qa: [String: [QAItem]] = [:]
     /// Live phase of a pair being answered: 「正在读取附件…」/「正在回答…」.
@@ -817,8 +821,15 @@ final class AppModel: ObservableObject {
             errorMessage = String(localized: "这场会议的录音已在「设置 → 清除历史」中删除，不能重新转录。需要的话可以从废纸篓把录音放回会议文件夹。"); return
         }
         if m.needsMix, busy[m.id] == nil { mixRecording(m) { [weak self] in self?.transcribe(m) }; return }
+        guard runs[m.id] == nil else { errorMessage = String(localized: "这场会议已有一个步骤在运行，请先等它完成或点「中断」。"); return }
+        askTranscriptLanguage(m)
+    }
+
+    /// Transcribe with the spoken language confirmed in the 转录语言 sheet (saved on the meeting).
+    func startTranscription(_ m: Meeting, language: NoteLanguage) {
         let id = m.id
         guard runs[id] == nil else { errorMessage = String(localized: "这场会议已有一个步骤在运行，请先等它完成或点「中断」。"); return }
+        edit(id) { $0.transcriptLanguage = language }
         let control = ProcessControl()
         let token = begin(id, .transcribe, control: control)
         busy[id] = "排队等待转录"; progress[id] = 0
@@ -826,9 +837,8 @@ final class AppModel: ObservableObject {
         let terms = glossary.promptTerms()
         // Invitees' first names help whisper spell people's names (Teams invite list, automatic recordings).
         let names = (m.attendees ?? []).isEmpty ? [] : PeopleHints.whisperNames(m.attendees ?? [], me: selfName)
-        // whisper continues in the prompt's language, so the prompt is in the meeting's language (none when auto-detecting
-        // and there is nothing to bias toward).
-        let english = meetingLanguage == .en
+        // whisper continues in the prompt's language, so the prompt is in the meeting's language.
+        let english = language == .en
         let prompt: String? = terms.isEmpty && names.isEmpty ? nil
             : english
             ? (terms.isEmpty ? "This is a meeting recording." : "This is a meeting recording. Terms: " + terms.joined(separator: ", ") + ".")
@@ -842,7 +852,8 @@ final class AppModel: ObservableObject {
             busy[id] = control.isPaused ? "转录已暂停" : "转录中"
             guard let cur = meetings.first(where: { $0.id == id }) else { busy[id] = nil; finish(id, token); return }
             do {
-                let r = try await transcriber.transcribe(audio: cur.audioURL, outDir: cur.folder, prompt: prompt, control: control) { p in
+                let r = try await transcriber.transcribe(audio: cur.audioURL, outDir: cur.folder, prompt: prompt,
+                                                         language: language.rawValue, control: control) { p in
                     // Publish whole-percent changes only: every publish re-renders the sidebar, and a flood of
                     // them made clicks there (e.g. expand / collapse) feel ignored during transcription.
                     Task { @MainActor in
@@ -909,8 +920,8 @@ final class AppModel: ObservableObject {
                 let cur = meetings.first { $0.id == id } ?? m
                 let items = try await NotesPipeline(provider: p).detectSuspects(
                     working: working, glossary: glossary, segments: segs, lowConfidenceHints: hints, context: cur.context,
-                    people: peopleHint(for: cur, language: meetingLanguage.noteLanguage(for: working)),
-                    language: meetingLanguage.noteLanguage(for: working))
+                    people: peopleHint(for: cur, language: language(of: cur, text: working)),
+                    language: language(of: cur, text: working))
                 guard isLive(id, token) else { return }
                 try store.saveJSON(items, to: m.suspectsURL)
                 try? FileManager.default.removeItem(at: m.reviewURL)   // a new detection replaces an older review
@@ -1021,7 +1032,7 @@ final class AppModel: ObservableObject {
                 let p = try makeProvider(for: id)
                 guard await ensureConsent(p) else { busy[id] = nil; finish(id, token); return }
                 let pipe = NotesPipeline(provider: p)
-                let lang = meetingLanguage.noteLanguage(for: corrected)
+                let lang = language(of: meetings.first { $0.id == id } ?? m, text: corrected)
                 edit(id) { $0.noteLanguage = lang }
                 progress[id] = 0
                 for (i, k) in kinds.enumerated() {
@@ -1147,6 +1158,7 @@ final class AppModel: ObservableObject {
         let firstTime = UserDefaults.standard.object(forKey: "autoMode") == nil
         if skipModel { resetOnboarding() }
         UserDefaults.standard.set(true, forKey: "onboardingCompleted")
+        MeetingLanguage.current = meetingLanguage   // the welcome page's choice is saved even when left as shown
         onboardingDone = true
         connectivityIssue = nil
         if firstTime { firstRunTip = true }

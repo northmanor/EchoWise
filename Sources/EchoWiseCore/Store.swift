@@ -89,6 +89,9 @@ public struct Meeting: Codable, Identifiable, Hashable, Sendable {
     public var voiceMemo: String?
     /// Language the notes were written in (the transcript's dominant language); the other one is a translation.
     public var noteLanguage: NoteLanguage?
+    /// Spoken language you confirmed before this meeting was last transcribed (whisper's `-l`). Preselected the next
+    /// time it is transcribed again, and the language of its prompts and notes. nil = transcribed before 0.03.
+    public var transcriptLanguage: NoteLanguage?
     /// 一键录音: after the recording only transcribe (works offline); 纠错 / 纪要 are left for later.
     public var transcribeOnly: Bool?
     /// Started by 自动模式 from a calendar meeting (only records; the three steps are run by hand).

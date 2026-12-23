@@ -2,6 +2,11 @@
 
 **English** | [中文](CHANGELOG.md)
 
+## 0.03 (unreleased)
+- Confirm the meeting language before transcribing: before the first transcription and every “Transcribe Again”, EchoWise asks “Confirm Transcription Language” (中文 / English), detects the language on this Mac from a few clips of the recording and preselects it (e.g. “Detected on this Mac: 中文 (99% confidence)”). Transcription starts once you confirm. Each meeting remembers its confirmed language, and its notes and model prompts follow it.
+- Fix: on a Mac with an English system, Chinese meetings were transcribed as English. The meeting language now defaults to Chinese instead of following the system language, and the setup assistant saves its choice even when you leave it unchanged.
+- After an automatic recording or an import with auto-run, a notification asks you to confirm the language; “Transcribe Later” leaves that meeting untranscribed for now.
+
 ## 0.02 (2026-12-23)
 - Meeting language (Auto-detect / 中文 / English): choose it on the setup assistant's welcome page and change it any time in Settings → Transcription. It is used for on-device transcription and sets the language of the prompts sent to the model and of the generated notes.
 - With the English interface, saved content such as the notes' provenance line, glossary sources, suspect-word categories and the Q&A record is also shown in English.

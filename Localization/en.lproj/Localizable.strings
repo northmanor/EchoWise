@@ -1234,3 +1234,21 @@
 "附件：%@" = "Attachments: %@";
 "默认" = "Default";
 "：" = ": ";
+
+/* Transcription language confirmation (0.03) */
+"EchoWise：请确认转录语言" = "EchoWise: Confirm the Transcription Language";
+"「%@」主要说的是哪种语言？转录在这台 Mac 上完成，生成的纪要也用这种语言。" = "What language is mostly spoken in “%@”? Transcription runs on this Mac, and the notes are written in this language too.";
+"「%@」录音已就绪，确认会议主要说中文还是英文后开始转录。" = "The recording of “%@” is ready. Confirm whether the meeting is mostly in Chinese or English to start transcribing.";
+"中文" = "中文";
+"中文会议里夹杂的英文词照常识别。选错了也没关系：之后可以点「重新转录」换一种语言。" = "English words in a Chinese meeting are still recognized. If you pick the wrong one, click “Transcribe Again” later and choose the other language.";
+"会议里主要说的语言：每次转录前预选它，你确认后用来转录，也决定发给大模型的提示和生成纪要的语言。选「自动识别」时按本机识别的结果预选。" = "The language mostly spoken in your meetings: preselected before each transcription; once you confirm, it is used for transcription and sets the language of the prompts sent to the model and of the notes. With Auto-detect, the on-device detection decides the preselection.";
+"另一场会议正在转录，这次没有自动识别语言，请自己选择" = "Another meeting is being transcribed, so the language was not detected this time. Please choose it yourself.";
+"提示：还没有转录。确认会议语言后点「开始转录」即可。" = "Note: not transcribed yet. Click “Start Transcription” and confirm the meeting language.";
+"本机识别：%@（把握 %lld%%）" = "Detected on this Mac: %1$@ (%2$lld%% confidence)";
+"本机识别：可能是%@（把握 %lld%%，不太确定，请自己确认）" = "Detected on this Mac: possibly %1$@ (%2$lld%% confidence, not sure; please check)";
+"本机识别：听起来不是中文或英文（%@），请选更接近的一种" = "Detected on this Mac: sounds like neither Chinese nor English (%@). Choose the closer one.";
+"正在本机识别录音的语言…" = "Detecting the recording's language on this Mac…";
+"每次转录（包括重新转录）前都会请你确认这场会议说中文还是英文：先在本机听几段录音自动识别，再按这里的设置预选。这里是默认值，不跟随系统语言；中文会议里夹杂的英文词照常识别。发给大模型的提示和生成的纪要跟随确认的语言。" = "Before each transcription (including Transcribe Again) you confirm whether the meeting is in Chinese or English: a few clips are checked on this Mac to detect it, and this setting is the fallback preselection. It is a default and does not follow the system language; English words in a Chinese meeting are still recognized. The prompts sent to the model and the notes follow the confirmed language.";
+"没能自动识别语言（录音太短或几乎没有说话），请自己选择" = "Could not detect the language (the recording is too short or almost silent). Please choose it yourself.";
+"确认转录语言" = "Confirm Transcription Language";
+"稍后再转录" = "Transcribe Later";

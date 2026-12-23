@@ -383,6 +383,7 @@ struct ContentView: View {
             }
         }
         .modifier(ReviewSheetModifier())
+        .modifier(TranscriptLanguageSheetModifier())
         .alert("出错了", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("好") { model.errorMessage = nil }
         } message: { Text(model.errorMessage ?? "") }

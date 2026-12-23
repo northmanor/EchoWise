@@ -18,8 +18,9 @@ public enum NoteLanguage: String, Codable, CaseIterable, Sendable {
     }
 }
 
-/// 会议主要语言: what is spoken in the meetings. Sets whisper's `-l` and the language of the prompts sent to the
-/// model. 自动识别 lets whisper detect it from the first 30 s and picks the prompt language from the transcript.
+/// 会议主要语言 (设置 → 转录): the default spoken language. Before each transcription you confirm the language for
+/// that meeting (preselected from this default and an on-device detection); the confirmed one goes to whisper's `-l`.
+/// 自动识别 preselects whatever the detection heard.
 public enum MeetingLanguage: String, CaseIterable, Sendable, Identifiable {
     case auto, zh, en
     public var id: String { rawValue }
@@ -33,15 +34,54 @@ public enum MeetingLanguage: String, CaseIterable, Sendable, Identifiable {
     public var whisperCode: String { rawValue }
     public var fixed: NoteLanguage? { self == .zh ? .zh : self == .en ? .en : nil }
     public static let defaultsKey = "meetingLanguage"
-    /// Until chosen (onboarding / 设置 → 转录) it follows the interface language.
+    /// Until chosen (onboarding / 设置 → 转录) it is 中文. It never follows the interface or system language: an
+    /// English Mac says nothing about what is spoken in the meetings, and a wrong `-l en` ruins a Chinese transcript.
     public static var current: MeetingLanguage {
-        get { UserDefaults.standard.string(forKey: defaultsKey).flatMap(MeetingLanguage.init) ?? (UILanguage.isEnglish ? .en : .zh) }
+        get { stored(UserDefaults.standard) }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: defaultsKey) }
+    }
+    static func stored(_ d: UserDefaults) -> MeetingLanguage {
+        d.string(forKey: defaultsKey).flatMap(MeetingLanguage.init) ?? .zh
+    }
+    /// Preselected in the 转录语言 confirmation before each transcription: the language you confirmed for this meeting
+    /// last time, else what the on-device detection heard (when it is sure), else this default, else 中文.
+    public static func preselect(meeting: NoteLanguage?, detected: LanguageDetection.Result?, default d: MeetingLanguage) -> NoteLanguage {
+        if let meeting { return meeting }
+        if let detected, let l = detected.language, detected.probability >= LanguageDetection.preselectConfidence { return l }
+        return d.fixed ?? .zh
     }
     /// Language for the prompts / notes of a meeting whose text is `text`.
     public func noteLanguage(for text: String) -> NoteLanguage { fixed ?? NoteLanguage.dominant(in: text) }
     /// Language for prompts that carry no meeting text (connection test): the fixed one, else the interface's.
     public var promptLanguage: NoteLanguage { fixed ?? (UILanguage.isEnglish ? .en : .zh) }
+}
+
+/// On-device spoken-language detection (whisper-cli `-l auto -dl` on a short sample of the recording).
+/// Only preselects the choice in the 转录语言 confirmation; you always confirm it.
+public enum LanguageDetection {
+    /// Below this probability the detection is shown but does not change the preselected language.
+    public static let preselectConfidence = 0.8
+
+    public struct Result: Sendable, Equatable {
+        public var code: String
+        public var probability: Double
+        public init(code: String, probability: Double) { self.code = code; self.probability = probability }
+        /// zh / yue -> 中文, en -> English, anything else -> nil (you pick the closer one).
+        public var language: NoteLanguage? { LanguageDetection.map(code) }
+    }
+
+    public static func map(_ code: String) -> NoteLanguage? {
+        switch code.lowercased() { case "zh", "yue": return .zh; case "en": return .en; default: return nil }
+    }
+
+    /// whisper-cli prints `whisper_full_with_state: auto-detected language: zh (p = 0.997457)` on stderr.
+    public static func parse(_ log: String) -> Result? {
+        guard let re = try? NSRegularExpression(pattern: #"auto-detected language:\s*([a-z]{2,3})\s*\(p\s*=\s*([0-9.]+)\)"#),
+              let m = re.firstMatch(in: log, range: NSRange(log.startIndex..., in: log)),
+              let c = Range(m.range(at: 1), in: log), let pr = Range(m.range(at: 2), in: log), let p = Double(log[pr])
+        else { return nil }
+        return Result(code: String(log[c]), probability: p)
+    }
 }
 
 /// The interface language EchoWise is showing (English only when the app ships an English table and uses it).

@@ -23,7 +23,7 @@ extension AppModel {
             let p = try makeProvider(for: m.id)
             guard await ensureConsent(p) else { return nil }
             let body = String(Provenance.strip(notes).prefix(6000))
-            let lang = meetingLanguage.noteLanguage(for: body)
+            let lang = language(of: m, text: body)
             let rule = lang == .en
                 ? "Write ONE concise meeting title in English, at most 12 words, naming the project/topic and the main purpose. No quotes, no date, no trailing punctuation. Reply with the title only."
                 : "请为这场会议起一个简洁的中文标题，不超过 20 个字，点明所属项目或主题和会议主要目的；专有名词、英文缩写保持原样。不要加引号、日期或句末标点。只回复标题本身。"
