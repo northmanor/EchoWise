@@ -95,7 +95,7 @@ struct TranscriptionSettingsView: View {
             Section {
                 MeetingLanguagePicker()
             } header: { Text("会议语言") } footer: {
-                Text("中文会议里夹杂的英文词照常识别。选「自动识别」时，每场会议按开头约 30 秒判断语言；发给大模型的提示和生成的纪要跟随会议语言。改动对之后的转录和生成生效。")
+                Text("每次转录（包括重新转录）前都会请你确认这场会议说中文还是英文：先在本机听几段录音自动识别，再按这里的设置预选。这里是默认值，不跟随系统语言；中文会议里夹杂的英文词照常识别。发给大模型的提示和生成的纪要跟随确认的语言。")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("转录引擎") {

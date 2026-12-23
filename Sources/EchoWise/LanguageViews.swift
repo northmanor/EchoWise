@@ -68,6 +68,6 @@ struct MeetingLanguagePicker: View {
         } label: {
             Label("会议主要语言", systemImage: "waveform.badge.mic")
         }
-        .help("会议里主要说的语言：用来转录，也决定发给大模型的提示和生成纪要的语言。选「自动识别」时按每场会议的内容判断。")
+        .help("会议里主要说的语言：每次转录前预选它，你确认后用来转录，也决定发给大模型的提示和生成纪要的语言。选「自动识别」时按本机识别的结果预选。")
     }
 }

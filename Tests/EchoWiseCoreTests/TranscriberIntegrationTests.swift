@@ -20,4 +20,18 @@ final class TranscriberIntegrationTests: XCTestCase {
         XCTAssertFalse(r.segments.isEmpty)
         XCTAssertTrue(FileManager.default.fileExists(atPath: out.appendingPathComponent("raw.srt").path))
     }
+
+    /// On-device language detection on real audio:
+    ///   ECHOWISE_IT_LANG_AUDIO="/path/to/zh.wav" ECHOWISE_IT_LANG=zh swift test --filter testDetectLanguage
+    func testDetectLanguage() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let path = env["ECHOWISE_IT_LANG_AUDIO"] else { throw XCTSkip("ECHOWISE_IT_LANG_AUDIO not set") }
+        let t = WhisperCLITranscriber()
+        try XCTSkipUnless(t.isInstalled && t.pickModel() != nil, "whisper-cli or model missing")
+        let detected = await t.detectLanguage(audio: URL(fileURLWithPath: path))
+        let r = try XCTUnwrap(detected)
+        print("IT detect code=\(r.code) p=\(r.probability)")
+        if let want = env["ECHOWISE_IT_LANG"] { XCTAssertEqual(r.code, want) }
+        XCTAssertGreaterThan(r.probability, 0.5)
+    }
 }

@@ -291,8 +291,10 @@ public final class WhisperCLITranscriber: @unchecked Sendable {
     }
 
     /// Transcribe `audio` into `outDir/raw.{txt,srt,json}`. `prompt` biases recognition toward glossary terms.
-    public func transcribe(audio: URL, outDir: URL, prompt: String?, control: ProcessControl? = nil,
+    /// `language` (zh / en / auto) overrides `self.language` for this run: the one confirmed for this meeting.
+    public func transcribe(audio: URL, outDir: URL, prompt: String?, language: String? = nil, control: ProcessControl? = nil,
                            progress: @escaping @Sendable (Double) -> Void) async throws -> TranscriptionResult {
+        let language = language ?? self.language
         guard isInstalled else { throw PipelineError.transcription(String(localized: "转录引擎缺失：请重新安装 EchoWise（安装包内置了转录引擎）")) }
         guard let (model, modelURL) = pickModel() else { throw PipelineError.transcription(String(localized: "还没有转录模型：请到 设置 → 转录 下载（推荐 large-v3-turbo）")) }
         try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
@@ -387,6 +389,39 @@ public final class WhisperCLITranscriber: @unchecked Sendable {
                                    modelName: model.rawValue, seconds: Date().timeIntervalSince(t0), repetitionLoops: loops)
     }
 
+    /// On-device language detection: whisper looks only at the first 30 s of what it is given, and a meeting often opens
+    /// with small talk or silence. So up to `samples` 30-second clips spread over the recording are checked, and the
+    /// language with the highest summed probability wins. Nothing leaves this Mac. nil = could not tell.
+    public func detectLanguage(audio: URL, samples: Int = 3) async -> LanguageDetection.Result? {
+        guard isInstalled, let (_, modelURL) = pickModel() else { return nil }
+        let duration = AudioConverter.duration(of: audio)
+        guard duration > 2 else { return nil }
+        let clip = 30.0
+        let n = duration <= clip * 1.5 ? 1 : max(1, samples)
+        // Skip the first 10 % (greetings, waiting for people to join) when the recording is long enough.
+        let starts: [Double] = n == 1 ? [0] : (0..<n).map { i in
+            let usable = max(0, duration - clip)
+            return usable * (0.1 + 0.8 * Double(i) / Double(n - 1))
+        }
+        var votes: [String: Double] = [:], count: [String: Int] = [:]
+        for s in starts {
+            if Task.isCancelled { return nil }
+            let wav = FileManager.default.temporaryDirectory.appendingPathComponent("echowise-lang-\(UUID().uuidString).wav")
+            defer { try? FileManager.default.removeItem(at: wav) }
+            guard (try? AudioConverter.toWhisperWAV(input: audio, output: wav, start: s, seconds: clip)) != nil else { continue }
+            let log = LockedBuffer()
+            var a = ["-m", modelURL.path, "-l", "auto", "-dl", "-t", String(threads), "-f", wav.path]
+            if !Self.preferGPU { a.append("-ng") }
+            do { try await runProcess(binary, a) { log.append($0 + "\n") } } catch { continue }
+            if let r = LanguageDetection.parse(log.last(4000)) {
+                votes[r.code, default: 0] += r.probability; count[r.code, default: 0] += 1
+            }
+        }
+        guard let best = votes.max(by: { $0.value < $1.value }) else { return nil }
+        // Summed probability of the winner over all clips that answered: a clip that heard another language lowers it.
+        let answered = Double(count.values.reduce(0, +))
+        return LanguageDetection.Result(code: best.key, probability: best.value / answered)
+    }
     /// Segments containing tokens with probability < threshold (from whisper -ojf). Hints for the LLM only.
     static func lowConfidence(jsonURL: URL, threshold: Double = 0.45, limit: Int = 40) -> [String] {
         guard let data = try? Data(contentsOf: jsonURL),
@@ -491,9 +526,13 @@ public enum AudioConverter {
     /// Two passes: resample to float (tracking the peak), then peak-normalize into Int16.
     /// Quiet laptop-mic recordings (peak around -23 dBFS) otherwise lose words and make whisper
     /// more prone to repetition loops. Gain is capped so silence/noise is not blown up.
+    /// `start` / `seconds` cut a clip (language detection); the defaults convert the whole file.
     @discardableResult
-    public static func toWhisperWAV(input: URL, output: URL, targetPeak: Float = 0.89, maxGain: Float = 20) throws -> Float {
+    public static func toWhisperWAV(input: URL, output: URL, targetPeak: Float = 0.89, maxGain: Float = 20,
+                                    start: Double = 0, seconds: Double? = nil) throws -> Float {
         let src = try AVAudioFile(forReading: input)
+        if start > 0 { src.framePosition = min(src.length, AVAudioFramePosition(start * src.processingFormat.sampleRate)) }
+        var remaining: AVAudioFramePosition = seconds.map { AVAudioFramePosition($0 * src.processingFormat.sampleRate) } ?? .max
         guard let floatFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false),
               let converter = AVAudioConverter(from: src.processingFormat, to: floatFormat) else {
             throw PipelineError.transcription(String(localized: "无法创建音频转换器"))
@@ -512,10 +551,12 @@ public enum AudioConverter {
                 guard let out = AVAudioPCMBuffer(pcmFormat: floatFormat, frameCapacity: outCap) else { break }
                 var err: NSError?
                 let status = converter.convert(to: out, error: &err) { _, outStatus in
-                    guard let buf = AVAudioPCMBuffer(pcmFormat: src.processingFormat, frameCapacity: inCap),
-                          (try? src.read(into: buf, frameCount: inCap)) != nil, buf.frameLength > 0 else {
+                    let want = AVAudioFrameCount(min(AVAudioFramePosition(inCap), remaining, max(0, src.length - src.framePosition)))
+                    guard want > 0, let buf = AVAudioPCMBuffer(pcmFormat: src.processingFormat, frameCapacity: inCap),
+                          (try? src.read(into: buf, frameCount: want)) != nil, buf.frameLength > 0 else {
                         outStatus.pointee = .endOfStream; return nil
                     }
+                    if remaining != .max { remaining -= AVAudioFramePosition(buf.frameLength) }
                     outStatus.pointee = .haveData
                     return buf
                 }
