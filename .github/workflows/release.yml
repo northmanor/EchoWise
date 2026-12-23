@@ -1,0 +1,17 @@
+# EchoWise release: pushing a v* tag on main builds the universal DMG with scripts/release.sh and publishes the
+# GitHub release with it. Run it by hand (Actions → Release → Run workflow) to only build and download the DMG.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*']
+  workflow_dispatch:
+
+jobs:
+  release:
+    uses: northmanor/.github/.github/workflows/release.yml@v1
+    permissions:
+      contents: write
+    with:
+      runs-on: macos-26
+      timeout-minutes: 60

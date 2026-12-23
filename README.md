@@ -239,12 +239,17 @@ open dist/EchoWise.app
 
 发布新版本：
 
-```bash
-# 1. 在 CHANGELOG.md 顶部写好新版本的说明，例如「## 0.2.0（2026-12-30）」
-# 2. 打包：询问升级大 / 中 / 小版本，生成通用二进制的 dmg，并提交、打标签
-bash scripts/package_dmg.sh        # -> dist/EchoWise-<版本>.dmg
-git push origin main --tags
-```
+1. 拉分支 `chore/release-<版本>`，修改 `VERSION`，在 `CHANGELOG.md` 和 `CHANGELOG.en.md` 顶部写好新版本的说明（例如「## 0.03（2026-12-30）」），开 PR，标题 `chore(release): v<版本>`。
+2. 检查通过并合并后，给 `main` 上的合并提交打标签，只推送标签：
+
+   ```bash
+   git switch main && git pull --ff-only
+   git tag -a v<版本> -m "EchoWise v<版本>" && git push origin v<版本>
+   ```
+
+3. GitHub 上的 Release 工作流会用 `scripts/release.sh` 构建通用二进制 dmg，并发布 Release（附 SHA-256，应用内更新会校验它）。
+
+本机试打包（不提交、不打标签）：`bash scripts/release.sh <版本>` 输出到 `dist/release/`；或 `bash scripts/package_dmg.sh` 交互式升级版本号并打包。已发布的标签和安装包不能修改或替换，发错了就发下一个版本。
 
 ### 签名与公证（维护者）
 
@@ -290,9 +295,11 @@ scripts/                构建、打包、图标、转录引擎编译脚本
 
 欢迎提 [Issue](https://github.com/northmanor/EchoWise/issues) 和 Pull Request。
 
-- 提交前请运行 `swift test`，确认测试全部通过。
-- 新增或修改界面文字后运行 `bash scripts/check_l10n.sh`，把它列出的缺失条目补进 `Localization/en.lproj/Localizable.strings`。
-- 每个改动从最新的 `main` 拉新分支，通过 Pull Request 合并；不要强推 `main`。
+流程遵循 northmanor 的[共享规范](https://github.com/northmanor/.github/blob/main/CONTRIBUTING.md)：从最新 `main` 拉分支 → 本地检查 → 开 PR（标题如 `feat(notes): 导出 PDF`）→ `ci / Checks` 和 `ci / PR title` 通过 → 压缩合并。`main` 受保护，不能直接推送。
+
+- 推送前运行 `bash scripts/ci.sh`（双语检查 + 单元测试），这就是 CI 运行的命令。
+- 新增或修改界面文字时，把 `scripts/check_l10n.sh` 列出的缺失条目补进 `Localization/en.lproj/Localizable.strings`。
+- 用户能感知的改动，在 `CHANGELOG.md` 和 `CHANGELOG.en.md` 里各写一条。
 - **请不要提交**组织内部词库、真实会议录音、转录稿或纪要，也不要提交任何 API Key。
 - 测试用例里请使用虚构的项目名和人名。
 

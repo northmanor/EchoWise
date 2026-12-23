@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Package a release: bump the version, build a universal (Apple silicon + Intel) EchoWise.app, wrap it in a DMG.
+# Local release build for testing: bump VERSION, build a universal (Apple silicon + Intel) EchoWise.app, wrap it in
+# a DMG. It never commits, tags or pushes: releases are published by the Release workflow from a v* tag (see README).
 #   bash scripts/package_dmg.sh               -> asks: 大版本 / 中版本 / 小版本
 #   bash scripts/package_dmg.sh --bump minor  -> non-interactive (major | minor | patch)
 # Version format X.Y.Z: X = 大版本, Y = 中版本, Z = 小版本. Bumping X resets Y and Z; bumping Y resets Z.
@@ -53,23 +54,10 @@ trap - ERR
 echo "$OLD -> $NEW"
 echo "dmg: $(pwd)/$DMG ($(du -h "$DMG" | cut -f1))"
 
-# Version control: commit this release, tag it, and push when a remote is set up. A git problem never undoes the
-# build that already succeeded; it only prints what to do.
-ROOT="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-if [ -n "$ROOT" ]; then
-  (
-    cd "$ROOT"
-    git add -A
-    if git diff --cached --quiet; then echo "git: 没有新的源码改动"; else git commit -q -m "EchoWise v$NEW" && echo "git: 已提交 v$NEW"; fi
-    git tag -a "v$NEW" -m "EchoWise v$NEW" 2>/dev/null && echo "git: 已打标签 v$NEW" || echo "git: 标签 v$NEW 已存在"
-    if ! git remote get-url origin >/dev/null 2>&1; then
-      echo "git: 还没有远程仓库，只在本机提交"
-    elif [ -t 0 ] && [ "${ECHOWISE_NO_PUSH:-}" != "1" ]; then
-      # Only when you run the script yourself in a terminal: an automated run (an agent, nohup) never pushes main.
-      git push -q origin main && git push -q origin "v$NEW" && echo "git: 已推送到 $(git remote get-url origin)" \
-        || echo "git: 推送失败（网络或登录问题），稍后在 $ROOT 运行 git push origin main --tags"
-    else
-      echo "git: 已在本机提交并打标签；请在终端运行：cd \"$ROOT\" && git push origin main --tags"
-    fi
-  ) || echo "git: 版本管理这一步出错，安装包不受影响"
-fi
+# Publishing is not done here: this script never commits, tags or pushes. Open a pull request with the VERSION and
+# CHANGELOG change; after it merges, tag the merge commit and the Release workflow builds and publishes from the tag.
+echo
+echo "这个安装包只用于本机测试。正式发布："
+echo "  1. 提交 VERSION 和 CHANGELOG 的改动，开 PR，标题 chore(release): v$NEW"
+echo "  2. 合并后：git switch main && git pull --ff-only && git tag -a v$NEW -m \"EchoWise v$NEW\" && git push origin v$NEW"
+echo "  3. GitHub 上的 Release 工作流会自动构建并发布安装包"
