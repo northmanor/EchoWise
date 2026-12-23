@@ -5,6 +5,7 @@
 ## 0.03 (unreleased)
 - Confirm the meeting language before transcribing: before the first transcription and every “Transcribe Again”, EchoWise asks “Confirm Transcription Language” (中文 / English), detects the language on this Mac from a few clips of the recording and preselects it (e.g. “Detected on this Mac: 中文 (99% confidence)”). Transcription starts once you confirm. Each meeting remembers its confirmed language, and its notes and model prompts follow it.
 - Fix: on a Mac with an English system, Chinese meetings were transcribed as English. The meeting language now defaults to Chinese instead of following the system language, and the setup assistant saves its choice even when you leave it unchanged.
+- New Settings → Export & Import: export meeting data (projects, meeting files and the files under “00会议纪要” in each project, without recordings), the glossary, notes defaults, user settings, model services (without keys) and recording & auto mode to one folder, with a live percentage. After reinstalling or on another Mac, choose that folder to import; everything is ticked by default and you can choose projects. Meetings and files already on the Mac are not overwritten; the glossary, color tags and custom model services are merged. Account Type was removed in 0.01, so it is not exported.
 - After an automatic recording or an import with auto-run, a notification asks you to confirm the language; “Transcribe Later” leaves that meeting untranscribed for now.
 
 ## 0.02 (2026-12-23)

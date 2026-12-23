@@ -9,6 +9,7 @@ struct SettingsView: View {
             NoteDefaultsView().tabItem { Label("纪要默认", systemImage: "checklist") }
             GlossaryView().tabItem { Label("纠错词库", systemImage: "character.book.closed") }
             AutoRecordSettingsView().tabItem { Label("录音与自动模式", systemImage: "calendar.badge.clock") }
+            DataTransferSettingsView().tabItem { Label("导出与导入", systemImage: "externaldrive") }
             CleanupSettingsView().tabItem { Label("清除历史", systemImage: "trash") }
             AboutView().tabItem { Label("关于", systemImage: "info.circle") }
             if AppModel.showVersionHistory {
