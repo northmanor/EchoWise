@@ -1,7 +1,10 @@
+# EchoWise CI: the shared northmanor workflow runs scripts/ci.sh (bilingual check + unit tests) on macOS 26 and
+# checks the pull request title. Shared rules: https://github.com/northmanor/.github
 name: CI
 
 on:
   pull_request:
+    types: [opened, edited, synchronize, reopened]
   push:
     branches: [main]
 
@@ -10,15 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Bilingual check and tests
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Toolchain
-        run: swift --version
-      - name: Bilingual check
-        run: bash scripts/check_l10n.sh
-      - name: Unit tests
-        run: swift test
+  ci:
+    uses: northmanor/.github/.github/workflows/ci.yml@v1
+    with:
+      runs-on: macos-26

@@ -239,12 +239,17 @@ open dist/EchoWise.app
 
 Releasing a new version:
 
-```bash
-# 1. Write the new version's notes at the top of CHANGELOG.md, e.g. "## 0.2.0（2026-12-30）"
-# 2. Package: asks whether to bump the major / minor / patch version, builds a universal-binary dmg, then commits and tags
-bash scripts/package_dmg.sh        # -> dist/EchoWise-<version>.dmg
-git push origin main --tags
-```
+1. Create a branch `chore/release-<version>`, update `VERSION`, add the new version's notes at the top of both `CHANGELOG.md` and `CHANGELOG.en.md` (e.g. "## 0.03 (2026-12-30)"), and open a pull request titled `chore(release): v<version>`.
+2. Once it is green and merged, tag the merge commit on `main` and push only the tag:
+
+   ```bash
+   git switch main && git pull --ff-only
+   git tag -a v<version> -m "EchoWise v<version>" && git push origin v<version>
+   ```
+
+3. The Release workflow on GitHub builds the universal dmg with `scripts/release.sh` and publishes the release, including the SHA-256 the in-app updater verifies.
+
+To try a release build locally (no commit, no tag): `bash scripts/release.sh <version>` writes to `dist/release/`; or `bash scripts/package_dmg.sh` bumps the version interactively and packages. A published tag or installer is never changed or replaced; a bad release is fixed by the next version.
 
 ### Signing and notarization (maintainers)
 
@@ -290,9 +295,11 @@ scripts/                Build, packaging, icon, and transcription-engine build s
 
 [Issues](https://github.com/northmanor/EchoWise/issues) and pull requests are welcome.
 
-- Please run `swift test` before submitting and make sure all tests pass.
-- After adding or changing interface text, run `bash scripts/check_l10n.sh` and add the entries it lists to `Localization/en.lproj/Localizable.strings`.
-- Branch every change from the latest `main` and merge it through a pull request; never force-push `main`.
+The workflow follows the shared northmanor [standards](https://github.com/northmanor/.github/blob/main/CONTRIBUTING.en.md): branch from the latest `main` → check locally → open a pull request (title like `feat(notes): export to PDF`) → `ci / Checks` and `ci / PR title` pass → squash merge. `main` is protected and cannot be pushed to directly.
+
+- Run `bash scripts/ci.sh` (bilingual check + unit tests) before pushing; it is exactly what CI runs.
+- When adding or changing interface text, add the entries `scripts/check_l10n.sh` lists to `Localization/en.lproj/Localizable.strings`.
+- For user-visible changes, add a line to both `CHANGELOG.md` and `CHANGELOG.en.md`.
 - **Please do not commit** internal organizational glossaries, real meeting recordings, transcripts, or notes, and never commit any API keys.
 - Please use fictional project and person names in test cases.
 

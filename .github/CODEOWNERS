@@ -1,0 +1,3 @@
+# Who reviews what. Once a second developer has write access, a pull request touching these paths needs an
+# approval from the owners listed. Add lines like:  /Sources/EchoWiseCore/  @someone
+*  @northmanor
