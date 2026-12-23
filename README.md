@@ -231,6 +231,7 @@ git clone https://github.com/northmanor/EchoWise.git
 cd EchoWise
 
 swift test                         # 运行单元测试
+bash scripts/check_l10n.sh         # 双语检查：每条中文界面文字都要有英文
 bash scripts/build_whisper.sh      # 编译内置 whisper-cli（通用二进制，静态链接）-> Vendor/
 bash scripts/build_app.sh          # 生成 dist/EchoWise.app（本机自签名）
 open dist/EchoWise.app
@@ -290,6 +291,8 @@ scripts/                构建、打包、图标、转录引擎编译脚本
 欢迎提 [Issue](https://github.com/northmanor/EchoWise/issues) 和 Pull Request。
 
 - 提交前请运行 `swift test`，确认测试全部通过。
+- 新增或修改界面文字后运行 `bash scripts/check_l10n.sh`，把它列出的缺失条目补进 `Localization/en.lproj/Localizable.strings`。
+- 每个改动从最新的 `main` 拉新分支，通过 Pull Request 合并；不要强推 `main`。
 - **请不要提交**组织内部词库、真实会议录音、转录稿或纪要，也不要提交任何 API Key。
 - 测试用例里请使用虚构的项目名和人名。
 
