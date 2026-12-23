@@ -231,6 +231,7 @@ git clone https://github.com/northmanor/EchoWise.git
 cd EchoWise
 
 swift test                         # run unit tests
+bash scripts/check_l10n.sh         # bilingual check: every Chinese UI string needs an English entry
 bash scripts/build_whisper.sh      # build the bundled whisper-cli (universal binary, statically linked) -> Vendor/
 bash scripts/build_app.sh          # produce dist/EchoWise.app (locally self-signed)
 open dist/EchoWise.app
@@ -290,6 +291,8 @@ scripts/                Build, packaging, icon, and transcription-engine build s
 [Issues](https://github.com/northmanor/EchoWise/issues) and pull requests are welcome.
 
 - Please run `swift test` before submitting and make sure all tests pass.
+- After adding or changing interface text, run `bash scripts/check_l10n.sh` and add the entries it lists to `Localization/en.lproj/Localizable.strings`.
+- Branch every change from the latest `main` and merge it through a pull request; never force-push `main`.
 - **Please do not commit** internal organizational glossaries, real meeting recordings, transcripts, or notes, and never commit any API keys.
 - Please use fictional project and person names in test cases.
 
