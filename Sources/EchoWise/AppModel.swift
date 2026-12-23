@@ -585,7 +585,7 @@ final class AppModel: ObservableObject {
         return (try? JSONDecoder().decode([ProjectEntry].self, from: d)) ?? []
     }()
 
-    private func saveProjectEntries() {
+    func saveProjectEntries() {
         if let d = try? JSONEncoder().encode(projectEntries) { UserDefaults.standard.set(d, forKey: "projectEntries") }
     }
 
