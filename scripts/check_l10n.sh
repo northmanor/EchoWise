@@ -17,8 +17,13 @@ for f in Localization/*.lproj/Localizable.strings; do plutil -lint -s "$f" || { 
 # Extraction only writes .stringsdata for files that compile, so start from a clean build folder.
 rm -rf "$BUILD"
 echo "Extracting strings (clean build in $BUILD)…"
-swift build ${SANDBOX[@]+"${SANDBOX[@]}"} --scratch-path "$BUILD" \
-  -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$OUT" >/dev/null
+if ! swift build ${SANDBOX[@]+"${SANDBOX[@]}"} --scratch-path "$BUILD" \
+  -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$OUT" >"$OUT/build.log" 2>&1; then
+  echo "✗ the build failed; last lines of the build log:"
+  grep -E "error:" "$OUT/build.log" | head -20 || true
+  tail -30 "$OUT/build.log"
+  exit 1
+fi
 
 python3 - "$OUT" Localization/en.lproj/Localizable.strings <<'PY'
 import glob, json, plistlib, re, subprocess, sys
