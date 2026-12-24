@@ -108,12 +108,15 @@ final class NotesEditSearchTests: XCTestCase {
 
     func testMeetingNumber() {
         let m = Meeting.new(title: "x", date: Date(timeIntervalSince1970: 0))
-        XCTAssertEqual(m.number, "IN-" + m.id)
+        XCTAssertEqual(m.number, "EW-" + m.id)
         var old = m; old.meetingNumber = nil           // recorded before 0.2.15
         XCTAssertNil(old.number)
-        old.assignNumber(); XCTAssertEqual(old.number, "IN-" + m.id)
+        old.assignNumber(); XCTAssertEqual(old.number, "EW-" + m.id)
+        var legacy = m; legacy.meetingNumber = "IN-" + m.id   // numbered before 0.04: keeps its IN- number
+        legacy.assignNumber(); XCTAssertEqual(legacy.number, "IN-" + m.id)
         let copy = m.relocated(to: URL(fileURLWithPath: NSTemporaryDirectory()), copy: true)
-        XCTAssertEqual(copy.number, "IN-" + copy.id)
+        XCTAssertEqual(copy.number, "EW-" + copy.id)
+        XCTAssertEqual(Meeting.id(fromNumber: "请读取 EchoWise 会议 EW-20261116-093000 的纪要"), "20261116-093000")
         XCTAssertEqual(Meeting.id(fromNumber: "请读取 EchoWise 会议 IN-20261116-093000 的纪要"), "20261116-093000")
         XCTAssertEqual(Meeting.id(fromNumber: "IN-20261116-093000-c2"), "20261116-093000-c2")
     }

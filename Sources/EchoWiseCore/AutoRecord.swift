@@ -222,15 +222,39 @@ public enum AutoRecordRules {
         return ts.contains { isWindow($0, for: meeting.title) }
     }
 
-    /// A Teams window title that names this calendar meeting (case-, width- and space-insensitive; Teams may
-    /// shorten long titles, so either side may be a prefix of the other).
-    public static func isWindow(_ window: String, for meeting: String) -> Bool {
-        let w = KeywordItem.norm(window), m = KeywordItem.norm(meeting)
-        guard !w.isEmpty, !m.isEmpty else { return false }
-        if w.contains(m) { return true }
-        let k = String(m.prefix(16))
-        return k.count >= 4 && w.contains(k)
+    /// While `current` is being recorded, has the user really moved to `next` in Teams? Only when a Teams meeting
+    /// window names `next` and that same window does not also name `current` (a series such as "... Review 2" /
+    /// "... Review 3" shares a long common start). When EchoWise cannot read window titles, the open microphone
+    /// cannot tell the two meetings apart, so the running recording is never cut by the calendar alone.
+    public static func takesOver(_ next: CalendarMeeting, from current: CalendarMeeting, micOn: Bool, windowTitles: [String]?) -> Bool {
+        guard micOn, let ts = windowTitles else { return false }
+        return ts.contains { isWindow($0, for: next.title) && !isWindow($0, for: current.title) }
     }
+
+    /// A Teams window title that names this calendar meeting (case-, width- and space-insensitive). Teams shortens
+    /// long titles with "…": only then may a window carry just the start of the title. Chat, calendar and other
+    /// views of the main window never count, even when they show the meeting's name (e.g. its meeting chat).
+    public static func isWindow(_ window: String, for meeting: String) -> Bool {
+        let m = KeywordItem.norm(meeting)
+        guard !m.isEmpty else { return false }
+        let lower = window.trimmingCharacters(in: .whitespaces).lowercased()
+        for p in nonMeetingPrefixes where lower.hasPrefix(p) { return false }
+        for part in window.components(separatedBy: "|") {
+            let raw = part.trimmingCharacters(in: .whitespaces)
+            let w = KeywordItem.norm(raw)
+            guard !w.isEmpty else { continue }
+            if w == m || w.contains(m) { return true }
+            for mark in ["…", "..."] where raw.hasSuffix(mark) {
+                let core = KeywordItem.norm(String(raw.dropLast(mark.count)))
+                if core.count >= 8, m.hasPrefix(core) { return true }
+            }
+        }
+        return false
+    }
+
+    /// Main-window views of Teams (not a meeting you are in).
+    static let nonMeetingPrefixes = ["chat |", "聊天 |", "calendar |", "日历 |", "activity |", "活动 |", "teams |", "团队 |",
+                                     "files |", "文件 |", "apps |", "应用 |"]
 
     static func isTeamsText(_ s: String) -> Bool {
         let l = s.lowercased()
@@ -243,10 +267,8 @@ public enum AutoRecordRules {
         let t = title.trimmingCharacters(in: .whitespaces)
         let l = t.lowercased()
         guard !t.isEmpty, l != "microsoft teams", l != "window", !l.hasPrefix("teams nrc") else { return false }
-        for p in ["chat |", "聊天 |", "calendar |", "日历 |", "activity |", "活动 |", "teams |", "团队 |", "files |", "文件 |", "apps |", "应用 |"]
-        where l.hasPrefix(p) { return false }
-        let key = meeting.lowercased().trimmingCharacters(in: .whitespaces)
-        if key.count >= 4, l.contains(String(key.prefix(16))) { return true }
+        for p in nonMeetingPrefixes where l.hasPrefix(p) { return false }
+        if isWindow(t, for: meeting) { return true }
         return ["meeting", "会议", "通话", " call", "call |"].contains { l.contains($0) }
     }
 }

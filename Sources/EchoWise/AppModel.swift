@@ -32,6 +32,8 @@ final class AppModel: ObservableObject {
     @Published var languageAsk: LanguageAsk?
     var languageQueue: [LanguageAsk] = []
     var languageDetectTask: Task<Void, Never>?
+    /// Automatic chains: starts the transcription by itself when nobody answers the 转录语言 sheet.
+    var languageAutoTask: Task<Void, Never>?
     /// Q&A over the notes, loaded lazily per meeting (meeting id -> pairs, oldest first).
     @Published var qa: [String: [QAItem]] = [:]
     /// Live phase of a pair being answered: 「正在读取附件…」/「正在回答…」.
@@ -338,7 +340,12 @@ final class AppModel: ObservableObject {
         let follow = m.autoFollowUp.flatMap(AutoFollowUp.init(rawValue:))?.lastStep
         let next: (() -> Void)? = !runPipeline ? nil
             : m.autoRecorded == true ? follow.map { last in { [weak self] in self?.runChain(m, until: last) } }
-            : m.transcribeOnly == true ? { [weak self] in self?.transcribe(m) }   // offline-safe: no 纠错 / 纪要
+            // 一键录音: at least the offline transcription, and as far as 设置 →「录音与自动模式」→「录音结束后」 says
+            // (纠错 / 纪要 are skipped by runChain when no model service is set up).
+            : m.transcribeOnly == true ? { [weak self] in
+                guard let self else { return }
+                self.runChain(m, until: self.autoConfig.followUp.lastStep ?? .transcribe)
+            }
             : m.autoRun == true ? { [weak self] in self?.runAll(m) } : nil
         if part > 1 { joinPart(id, part, then: next) }
         else if m.needsMix { mixRecording(m, then: next) } else { next?() }

@@ -80,6 +80,27 @@ final class AutoRecordTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(AutoRecordRules.joinChecks, 2)
     }
 
+    /// A meeting running late must not be cut when the next one's start time comes: only joining it in Teams switches.
+    func testNextMeetingTakesOverOnlyWhenJoined() {
+        let x = CalendarMeeting(id: "x", title: "Atlas R2 Order Ahead SIT Case Review 2", start: t0, end: t0.addingTimeInterval(3600), accepted: true, isTeams: true)
+        let y = CalendarMeeting(id: "y", title: "Atlas R2 Order Ahead SIT Case Review 3", start: t0.addingTimeInterval(3600), end: t0.addingTimeInterval(7200), accepted: true, isTeams: true)
+        let z = CalendarMeeting(id: "z", title: "Nova Sustainment Review", start: t0.addingTimeInterval(3600), end: t0.addingTimeInterval(7200), accepted: true, isTeams: true)
+        let inX = ["Atlas R2 Order Ahead SIT Case Review 2 | Microsoft Teams", "Calendar | Microsoft Teams"]
+        // still in X: a series title sharing its start, or Y's meeting chat, is not Y's meeting window
+        XCTAssertFalse(AutoRecordRules.isWindow(inX[0], for: y.title))
+        XCTAssertFalse(AutoRecordRules.joined(y, micOn: true, windowTitles: inX))
+        XCTAssertFalse(AutoRecordRules.takesOver(y, from: x, micOn: true, windowTitles: inX))
+        XCTAssertFalse(AutoRecordRules.takesOver(z, from: x, micOn: true, windowTitles: inX + ["Chat | Nova Sustainment Review"]))
+        // window titles unreadable: the open microphone may still be X, so never switch
+        XCTAssertFalse(AutoRecordRules.takesOver(z, from: x, micOn: true, windowTitles: nil))
+        // joined Y in Teams (X may stay on hold in its own window)
+        XCTAssertTrue(AutoRecordRules.takesOver(y, from: x, micOn: true, windowTitles: inX + ["Atlas R2 Order Ahead SIT Case Review 3 | Microsoft Teams"]))
+        XCTAssertTrue(AutoRecordRules.takesOver(z, from: x, micOn: true, windowTitles: ["Nova Sustainment Review | Microsoft Teams"]))
+        // a shortened title that fits both meetings is ambiguous: stay with X
+        XCTAssertFalse(AutoRecordRules.takesOver(y, from: x, micOn: true, windowTitles: ["Atlas R2 Order Ahead SIT Case…"]))
+        XCTAssertFalse(AutoRecordRules.takesOver(z, from: x, micOn: false, windowTitles: ["Nova Sustainment Review"]))
+    }
+
     func testMeetingWindowTitle() {
         XCTAssertTrue(AutoRecordRules.isMeetingWindowTitle("Nova Story Review | Microsoft Teams", meeting: "Nova Story Review"))
         XCTAssertTrue(AutoRecordRules.isMeetingWindowTitle("Meeting in General | Microsoft Teams", meeting: "x"))

@@ -13,7 +13,13 @@ struct LanguageAsk: Identifiable, Equatable {
     var skippedBusy = false
     /// Started by an automatic chain (自动模式 / 一键录音 / 导入后自动执行) rather than a button you pressed.
     var automatic: Bool
+    /// Automatic chains only: when the transcription starts by itself with `choice` if nobody answers
+    /// (nil = waits for you: a manual transcription, or you changed the choice yourself).
+    var autoStartAt: Date?
 }
+
+/// How long an automatic chain waits for you on the 转录语言 sheet before it goes on with the preselected language.
+let languageAutoStartDelay: TimeInterval = 30
 
 extension AppModel {
     /// Notes / prompts language for a meeting: the language confirmed for its transcript, else 设置 → 转录, else the text.
@@ -30,14 +36,14 @@ extension AppModel {
             languageQueue.append(ask)
             busy[m.id] = busy[m.id] ?? "等待确认转录语言"
         }
-        // An automatic chain usually finishes while you are away from the Mac: say that it waits for you.
+        // An automatic chain usually finishes while you are away from the Mac: say that it goes on by itself.
         if ask.automatic { notifyLanguageAsk(m.title) }
     }
 
     private func notifyLanguageAsk(_ title: String) {
         let c = UNMutableNotificationContent()
-        c.title = String(localized: "EchoWise：请确认转录语言")
-        c.body = String(localized: "「\(title)」录音已就绪，确认会议主要说中文还是英文后开始转录。")
+        c.title = String(localized: "EchoWise：即将开始转录")
+        c.body = String(localized: "「\(title)」录音已就绪。可在 EchoWise 里确认会议语言；没有操作时，\(Int(languageAutoStartDelay)) 秒后按预选的语言自动开始转录。")
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
     }
 
@@ -47,6 +53,8 @@ extension AppModel {
         let id = ask.id, keep = ask.choice, fromMeeting = meetings.first { $0.id == id }?.transcriptLanguage
         let t = transcriber
         languageDetectTask?.cancel()
+        languageAutoTask?.cancel(); languageAutoTask = nil
+        if ask.automatic { scheduleLanguageAutoStart(id) }
         // whisper holds 2-3 GB while it runs: with another meeting transcribing right now, skip the detection.
         if runs.values.contains(where: { $0.step == .transcribe }) {
             languageAsk?.detecting = false; languageAsk?.skippedBusy = true; return
@@ -63,9 +71,35 @@ extension AppModel {
         }
     }
 
+    /// Automatic chains must not stall while you are away: once the on-device detection is done (at most ~60 s),
+    /// wait `languageAutoStartDelay` more seconds, then start with the preselected language.
+    private func scheduleLanguageAutoStart(_ id: String) {
+        languageAutoTask = Task { [weak self] in
+            for _ in 0..<120 {
+                guard let self, !Task.isCancelled, self.languageAsk?.id == id else { return }
+                if self.languageAsk?.detecting == false { break }
+                try? await Task.sleep(nanoseconds: 500_000_000)
+            }
+            guard let self, !Task.isCancelled, self.languageAsk?.id == id else { return }
+            self.languageAsk?.autoStartAt = Date().addingTimeInterval(languageAutoStartDelay)
+            try? await Task.sleep(nanoseconds: UInt64(languageAutoStartDelay * 1_000_000_000))
+            guard !Task.isCancelled, let ask = self.languageAsk, ask.id == id, ask.autoStartAt != nil else { return }
+            self.confirmTranscriptLanguage(ask.choice)
+        }
+    }
+
+    /// You changed the language on the sheet yourself: from now on it waits for 开始转录.
+    func chooseTranscriptLanguage(_ language: NoteLanguage) {
+        guard languageAsk != nil, languageAsk?.choice != language else { return }
+        languageAsk?.choice = language
+        languageAsk?.autoStartAt = nil
+        languageAutoTask?.cancel(); languageAutoTask = nil
+    }
+
     func confirmTranscriptLanguage(_ language: NoteLanguage) {
         guard let ask = languageAsk else { return }
         languageDetectTask?.cancel(); languageDetectTask = nil
+        languageAutoTask?.cancel(); languageAutoTask = nil
         languageAsk = nil
         if busy[ask.id] == "等待确认转录语言" { busy[ask.id] = nil }
         if let m = meetings.first(where: { $0.id == ask.id }) { startTranscription(m, language: language) }
@@ -76,6 +110,7 @@ extension AppModel {
     func cancelTranscriptLanguage() {
         guard let ask = languageAsk else { return }
         languageDetectTask?.cancel(); languageDetectTask = nil
+        languageAutoTask?.cancel(); languageAutoTask = nil
         languageAsk = nil
         if busy[ask.id] == "等待确认转录语言" { busy[ask.id] = nil }
         autoChain.remove(ask.id); chainUntil[ask.id] = nil
@@ -111,7 +146,19 @@ struct TranscriptLanguageSheet: View {
                 Text("English").tag(NoteLanguage.en)
             }
             .pickerStyle(.segmented).labelsHidden().frame(width: 260)
+            .onChange(of: choice) { _, new in model.chooseTranscriptLanguage(new) }
             detectionLine.font(.callout)
+            if let at = ask.autoStartAt {
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    let left = max(0, Int(at.timeIntervalSince(ctx.date).rounded(.up)))
+                    Label(String(localized: "自动流程：\(left) 秒后按「\(choice.label)」自动开始转录。改选语言后会等你点「开始转录」。"),
+                          systemImage: "timer")
+                        .font(.callout).foregroundStyle(Color.accentColor)
+                }
+            } else if ask.automatic, ask.detecting {
+                Text("自动流程：识别完成后倒计时 \(Int(languageAutoStartDelay)) 秒，无人操作就按预选的语言自动开始转录。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Text("中文会议里夹杂的英文词照常识别。选错了也没关系：之后可以点「重新转录」换一种语言。")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
@@ -123,7 +170,7 @@ struct TranscriptLanguageSheet: View {
         }
         .padding(22)
         .frame(width: 440)
-        .onChange(of: ask) { old, new in if new.choice != old.choice { choice = new.choice } }
+        .onChange(of: ask) { old, new in if new.choice != old.choice, new.choice != choice { choice = new.choice } }
     }
 
     @ViewBuilder private var detectionLine: some View {

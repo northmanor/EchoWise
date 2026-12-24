@@ -1308,3 +1308,11 @@
 "选择一场会议，或开始新的录音" = "Select a meeting, or start a new recording";
 "左侧列表里点一场会议查看详情。" = "Click a meeting in the list on the left to see its details.";
 "开始新录音" = "Start New Recording";
+"EchoWise：即将开始转录" = "EchoWise: Transcription Starting Soon";
+"「%@」录音已就绪。可在 EchoWise 里确认会议语言；没有操作时，%lld 秒后按预选的语言自动开始转录。" = "The recording of “%1$@” is ready. Confirm the meeting language in EchoWise; if you do nothing, transcription starts in the preselected language in %2$lld seconds.";
+"录音结束后：%@（设置 →「录音与自动模式」可改）\n存入你选中的「%@」" = "After recording: %1$@ (change in Settings → Recording & Auto Mode)\nSaved to “%2$@”, which you selected";
+"录音结束后：%@（设置 →「录音与自动模式」可改）\n存入默认项目「主页」（点选下方项目可改存）" = "After recording: %@ (change in Settings → Recording & Auto Mode)\nSaved to the default project “Home” (click a project below to change)";
+"正在录一场会议时，下一场会议到点不会打断它：只有检测到你已在 Teams 里进入下一场会议（出现以它命名的会议窗口），才会结束当前录音并开始录下一场。读不到窗口标题时，到点也不会切换。" = "While a meeting is being recorded, the next meeting's start time does not interrupt it. The current recording ends and the next one starts only once you have joined the next meeting in Teams (a meeting window named after it appears). If window titles cannot be read, nothing switches at the start time.";
+"用于自动录音和「一键开始录音」（一键录音至少会本机转录）。转录前确认语言的弹窗无人操作时，%lld 秒后按预选语言自动开始。纠错和生成纪要是自动还是手动，见下方「自动执行方式」；生成纪要沿用你上次选的类型和格式。" = "Applies to automatic recordings and “One-Click Recording” (one-click recordings are always transcribed on this Mac). If nobody answers the language confirmation before transcription, it starts in the preselected language after %lld seconds. Whether correction and notes are automatic or manual is set under “Automatic processing” below; notes use the types and format you chose last.";
+"自动流程：%lld 秒后按「%@」自动开始转录。改选语言后会等你点「开始转录」。" = "Automatic: transcription starts in %2$@ in %1$lld s. If you change the language, it waits for you to click “Start Transcription”.";
+"自动流程：识别完成后倒计时 %lld 秒，无人操作就按预选的语言自动开始转录。" = "Automatic: after detection, a %lld-second countdown starts; if nobody responds, transcription starts in the preselected language.";

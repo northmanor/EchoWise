@@ -47,9 +47,10 @@ struct RecordingSheet: View {
             }
             .buttonStyle(.borderedProminent).tint(.red).controlSize(.large).disabled(starting)
             .help("不用填任何内容，立即开始录音")
+            let follow = model.autoConfig.followUp == .recordOnly ? AutoFollowUp.transcribe.title : model.autoConfig.followUp.title
             Text(userPicked && project != nil
-                 ? "只录音 + 本机转录（无需联网），纠错和纪要之后再做\n存入你选中的「\(project!.lastPathComponent)」"
-                 : "只录音 + 本机转录（无需联网），纠错和纪要之后再做\n存入默认项目「主页」（点选下方项目可改存）")
+                 ? "录音结束后：\(follow)（设置 →「录音与自动模式」可改）\n存入你选中的「\(project!.lastPathComponent)」"
+                 : "录音结束后：\(follow)（设置 →「录音与自动模式」可改）\n存入默认项目「主页」（点选下方项目可改存）")
                 .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
         }
     }
