@@ -2,6 +2,11 @@
 
 **English** | [中文](CHANGELOG.md)
 
+## 0.04 (unreleased)
+- Fix: when scrolling, the meeting list on the left ran underneath the bottom bar (tag filter, meeting counts, New Project). The list now ends above that bar, with some space between them.
+- Fix: choosing a folder in Settings → Export & Import was sluggish. The chooser now opens as a sheet on the Settings window and starts in Documents or the folder you chose last time.
+- With no meeting selected, the main area now shows a prominent “Start New Recording” button that does the same as “New Recording” at the top left.
+
 ## 0.03 (2026-12-23)
 - Confirm the meeting language before transcribing: before the first transcription and every “Transcribe Again”, EchoWise asks “Confirm Transcription Language” (中文 / English), detects the language on this Mac from a few clips of the recording and preselects it (e.g. “Detected on this Mac: 中文 (99% confidence)”). Transcription starts once you confirm. Each meeting remembers its confirmed language, and its notes and model prompts follow it.
 - Fix: on a Mac with an English system, Chinese meetings were transcribed as English. The meeting language now defaults to Chinese instead of following the system language, and the setup assistant saves its choice even when you leave it unchanged.

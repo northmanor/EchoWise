@@ -145,12 +145,34 @@ struct DataTransferSettingsView: View {
     }
 
     private func pickExportFolder() {
+        Self.chooseFolder(prompt: String(localized: "导出到这里"),
+                          message: String(localized: "选择存放备份的位置，EchoWise 会在里面新建一个「EchoWise 备份 日期」文件夹。"),
+                          canCreate: true, rememberKey: "transferExportFolder") { u in
+            model.runExport(to: u, sections: exportSections, state: exportState)
+        }
+    }
+
+    /// Folder chooser for export / import. Shown as a sheet on the Settings window instead of a blocking
+    /// `runModal()` (which froze the Settings window while browsing), and starting in the last folder used here
+    /// or else the local Documents folder, not wherever the system panel was last (often a synced cloud folder).
+    static func chooseFolder(prompt: String, message: String, canCreate: Bool, rememberKey: String,
+                             completion: @escaping (URL) -> Void) {
         let p = NSOpenPanel()
-        p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true
-        p.prompt = String(localized: "导出到这里")
-        p.message = String(localized: "选择存放备份的位置，EchoWise 会在里面新建一个「EchoWise 备份 日期」文件夹。")
-        guard p.runModal() == .OK, let u = p.url else { return }
-        model.runExport(to: u, sections: exportSections, state: exportState)
+        p.canChooseDirectories = true; p.canChooseFiles = false; p.allowsMultipleSelection = false
+        p.canCreateDirectories = canCreate; p.treatsFilePackagesAsDirectories = false
+        p.prompt = prompt; p.message = message
+        let fm = FileManager.default
+        if let last = UserDefaults.standard.string(forKey: rememberKey), fm.fileExists(atPath: last) {
+            p.directoryURL = URL(fileURLWithPath: last, isDirectory: true)
+        } else {
+            p.directoryURL = fm.urls(for: .documentDirectory, in: .userDomainMask).first
+        }
+        let done: (NSApplication.ModalResponse) -> Void = { r in
+            guard r == .OK, let u = p.url else { return }
+            UserDefaults.standard.set(u.deletingLastPathComponent().path, forKey: rememberKey)
+            completion(u)
+        }
+        if let w = NSApp.keyWindow { p.beginSheetModal(for: w, completionHandler: done) } else { p.begin(completionHandler: done) }
     }
 
     // MARK: import
@@ -212,11 +234,12 @@ struct DataTransferSettingsView: View {
     }
 
     private func pickBackup() {
-        let p = NSOpenPanel()
-        p.canChooseDirectories = true; p.canChooseFiles = false
-        p.prompt = String(localized: "选择")
-        p.message = String(localized: "选择导出时生成的「EchoWise 备份 …」文件夹。")
-        guard p.runModal() == .OK, let u = p.url else { return }
+        Self.chooseFolder(prompt: String(localized: "选择"),
+                          message: String(localized: "选择导出时生成的「EchoWise 备份 …」文件夹。"),
+                          canCreate: false, rememberKey: "transferImportFolder") { u in loadBackup(u) }
+    }
+
+    private func loadBackup(_ u: URL) {
         pickError = nil; importState.phase = .idle
         do {
             let m = try DataTransfer.readManifest(u)

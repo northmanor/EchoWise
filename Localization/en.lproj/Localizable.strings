@@ -1305,3 +1305,6 @@
 "选择存放备份的位置，EchoWise 会在里面新建一个「EchoWise 备份 日期」文件夹。" = "Choose where to put the backup. EchoWise creates an “EchoWise Backup <date>” folder inside it.";
 "选择导出时生成的「EchoWise 备份 …」文件夹。" = "Choose the “EchoWise Backup …” folder created by the export.";
 "；" = "; ";
+"选择一场会议，或开始新的录音" = "Select a meeting, or start a new recording";
+"左侧列表里点一场会议查看详情。" = "Click a meeting in the list on the left to see its details.";
+"开始新录音" = "Start New Recording";
