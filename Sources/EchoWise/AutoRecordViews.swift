@@ -35,7 +35,8 @@ struct AutoRecordSettingsView: View {
                 Picker("录音结束后", selection: $model.autoConfig.followUp) {
                     ForEach(AutoFollowUp.allCases) { Text($0.title).tag($0) }
                 }
-                Text("纠错和生成纪要是自动还是手动，见下方「自动执行方式」；生成纪要沿用你上次选的类型和格式。").font(.caption).foregroundStyle(.secondary)
+                Text("用于自动录音和「一键开始录音」（一键录音至少会本机转录）。转录前确认语言的弹窗无人操作时，\(Int(languageAutoStartDelay)) 秒后按预选语言自动开始。纠错和生成纪要是自动还是手动，见下方「自动执行方式」；生成纪要沿用你上次选的类型和格式。").font(.caption).foregroundStyle(.secondary)
+                Text("正在录一场会议时，下一场会议到点不会打断它：只有检测到你已在 Teams 里进入下一场会议（出现以它命名的会议窗口），才会结束当前录音并开始录下一场。读不到窗口标题时，到点也不会切换。").font(.caption).foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("同时满足以下条件时自动开始录音，录音以会议标题命名，存入「主页」项目：")
                     Text("· 日历上有一个你已接受的 Teams 会议正在进行（开始前 \(fmt(model.autoConfig.earlyJoinMinutes)) 分钟起）")

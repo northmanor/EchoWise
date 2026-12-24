@@ -128,8 +128,11 @@ extension AppModel {
                 if now < s.event.end { rejoinWatch[s.event.id] = false }   // rejoining later records it again
                 return
             }
-            // One meeting at a time: a later meeting you joined takes over from the one still being recorded.
-            if let next = candidate, next.start > s.event.start {
+            // One meeting at a time: a later meeting takes over only once you have really joined it in Teams (its own
+            // meeting window is open). Its start time alone, or an open microphone that may still be the running
+            // meeting running late, never cuts the recording.
+            if let next = candidate, next.start > s.event.start,
+               AutoRecordRules.takesOver(next, from: s.event, micOn: teams, windowTitles: windows) {
                 let id = s.meetingID
                 stopRecording(runPipeline: true)
                 rejoinWatch[s.event.id] = nil

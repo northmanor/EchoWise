@@ -130,13 +130,15 @@ public struct Meeting: Codable, Identifiable, Hashable, Sendable {
     }
     public var isArchived: Bool { archived == true }
 
-    /// 会议编号 ("IN-" + id). Given the moment a meeting is created (recording start / import); meetings recorded
+    /// 会议编号 (`numberPrefix` + id; meetings numbered before 0.04 keep their "IN-"). Given the moment a meeting is created (recording start / import); meetings recorded
     /// before 0.2.15 get one on request (右键「生成会议编号」). The same digits name the app-private folder
     /// `meetings/<id>/`, so an assistant (or a search) can locate it.
     public var meetingNumber: String?
     public var number: String? { meetingNumber }
-    public mutating func assignNumber() { if meetingNumber == nil { meetingNumber = "IN-" + id } }
-    /// Accepts "IN-20261116-093000", "20261116-093000" or the number pasted with surrounding text.
+    /// Prefix of new 会议编号. Numbers given before 0.04 start with "IN-" (iNotes) and are never changed.
+    public static let numberPrefix = "EW-"
+    public mutating func assignNumber() { if meetingNumber == nil { meetingNumber = Self.numberPrefix + id } }
+    /// Accepts "EW-20261116-093000", "IN-20261116-093000", "20261116-093000" or the number pasted with surrounding text.
     public static func id(fromNumber s: String) -> String? {
         guard let r = s.range(of: #"\d{8}-\d{6}(-c\d*|-\d+)*"#, options: .regularExpression) else { return nil }
         return String(s[r])
@@ -222,7 +224,7 @@ public struct Meeting: Codable, Identifiable, Hashable, Sendable {
             r.id = nid
             r.archived = nil
             r.pinnedAt = nil   // the copy is not pinned (the pin limit counts the original)
-            if r.meetingNumber != nil { r.meetingNumber = "IN-" + nid }   // a copy is its own meeting
+            if r.meetingNumber != nil { r.meetingNumber = Self.numberPrefix + nid }   // a copy is its own meeting
         }
         if let old = outputDir?.path, let new = r.outputDir?.path {
             r.outputs = outputs.mapValues { p in
@@ -362,7 +364,7 @@ public final class MeetingStore: @unchecked Sendable {
         let date = Self.voiceMemoDate(src.lastPathComponent) ?? (attrs?[.creationDate] as? Date) ?? Date()
         var m = Meeting.new(title: title, date: date, audioExt: src.pathExtension.isEmpty ? "m4a" : src.pathExtension)
         while FileManager.default.fileExists(atPath: m.folder.path) { m.id += "-1" }
-        m.meetingNumber = "IN-" + m.id
+        m.meetingNumber = Meeting.numberPrefix + m.id
         m.bindProject(project)
         try FileManager.default.createDirectory(at: m.folder, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: src, to: m.audioURL)

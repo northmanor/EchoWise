@@ -6,6 +6,10 @@
 - Fix: when scrolling, the meeting list on the left ran underneath the bottom bar (tag filter, meeting counts, New Project). The list now ends above that bar, with some space between them.
 - Fix: choosing a folder in Settings → Export & Import was sluggish. The chooser now opens as a sheet on the Settings window and starts in Documents or the folder you chose last time.
 - With no meeting selected, the main area now shows a prominent “Start New Recording” button that does the same as “New Recording” at the top left.
+- Fix: when an automatically recorded meeting ran late and the next meeting's start time came, EchoWise stopped the recording and started a new one under the next meeting's title that still captured the first meeting. It now switches only once it sees that you have joined the next meeting in Teams (a meeting window named after it). Meetings of one series (such as “… Review 2” and “… Review 3”) and meeting chat windows no longer count as joined, and nothing switches at the start time when window titles cannot be read.
+- Fix: with “After recording: record + transcribe + correct” set, the automatic chain stopped at the “Confirm Transcription Language” sheet and waited. For automatic chains, the sheet now starts the transcription in the preselected language 30 seconds after detection if nobody responds; if you change the language, it waits for “Start Transcription”.
+- “One-Click Recording” now also follows the “After recording” setting (always at least a local transcription) instead of transcribing only.
+- New meeting numbers start with EW instead of IN (e.g. EW-20261224-170000); meetings that already have a number keep their IN number.
 
 ## 0.03 (2026-12-23)
 - Confirm the meeting language before transcribing: before the first transcription and every “Transcribe Again”, EchoWise asks “Confirm Transcription Language” (中文 / English), detects the language on this Mac from a few clips of the recording and preselects it (e.g. “Detected on this Mac: 中文 (99% confidence)”). Transcription starts once you confirm. Each meeting remembers its confirmed language, and its notes and model prompts follow it.
