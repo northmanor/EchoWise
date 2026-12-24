@@ -187,6 +187,9 @@ struct ContentView: View {
 
     var body: some View {
         NavigationSplitView {
+            // The footer sits below the list (not in a transparent safe-area inset), so meeting rows never scroll
+            // underneath the tag filter, the counts and 新建项目.
+            VStack(spacing: 0) {
             List(selection: $model.selection) {
                 let pinned = model.pinnedMeetings.filter(inDept)
                 if !pinned.isEmpty {
@@ -235,7 +238,7 @@ struct ContentView: View {
                 }
             }
             .listStyle(.sidebar)
-            .safeAreaInset(edge: .bottom) {
+                Divider().padding(.top, 8)
                 VStack(spacing: 0) {
                 HStack(spacing: 6) {
                     Menu {
@@ -300,7 +303,22 @@ struct ContentView: View {
                 if !model.llmConfigured { LLMMissingBanner() }
                 if model.firstRunTip && model.hasTranscriptionModel { FirstRecordingTip() }
                 if let m = model.selected { MeetingDetailView(meeting: m).id(m.id) }
-                else { ContentUnavailableView("选择一场会议", systemImage: "doc.text").frame(maxHeight: .infinity) }
+                else {
+                    ContentUnavailableView {
+                        Label("选择一场会议，或开始新的录音", systemImage: "doc.text")
+                    } description: {
+                        Text("左侧列表里点一场会议查看详情。")
+                    } actions: {
+                        Button { showRecorder = true } label: {
+                            Label("开始新录音", systemImage: "record.circle.fill").font(.title3.weight(.semibold))
+                                .padding(.horizontal, 14).padding(.vertical, 6)
+                        }
+                        .buttonStyle(.borderedProminent).tint(.purple).controlSize(.large)
+                        .disabled(model.isRecordingActive)
+                        .help(model.isRecordingActive ? "已有一场录音正在进行" : "新录音")
+                    }
+                    .frame(maxHeight: .infinity)
+                }
             }
         }
         .toolbar {
