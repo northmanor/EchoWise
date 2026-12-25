@@ -2,7 +2,7 @@
 
 **English** | [中文](CHANGELOG.md)
 
-## 0.04 (unreleased)
+## 0.04 (2026-12-24)
 - Fix: when scrolling, the meeting list on the left ran underneath the bottom bar (tag filter, meeting counts, New Project). The list now ends above that bar, with some space between them.
 - Fix: choosing a folder in Settings → Export & Import was sluggish. The chooser now opens as a sheet on the Settings window and starts in Documents or the folder you chose last time.
 - With no meeting selected, the main area now shows a prominent “Start New Recording” button that does the same as “New Recording” at the top left.
